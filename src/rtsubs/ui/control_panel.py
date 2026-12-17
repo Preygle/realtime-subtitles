@@ -9,6 +9,7 @@ are disabled while it is running.
 from __future__ import annotations
 
 import logging
+import sys
 
 from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QFont, QTextCursor
@@ -71,6 +72,7 @@ class ControlPanel(QWidget):
     overlay_settings_changed = Signal()
     clear_requested = Signal()
     subtitle_file_requested = Signal()
+    models_requested = Signal()
     closed = Signal()
 
     def __init__(self, cfg: AppConfig) -> None:
@@ -178,6 +180,10 @@ class ControlPanel(QWidget):
         grid.addWidget(QLabel("Translator"), 2, 0)
         self.translate_combo = QComboBox()
         for backend in TRANSLATE_BACKENDS:
+            # NLLB needs CTranslate2 + transformers, which the installed app
+            # leaves out to stay small; it remains available from source.
+            if backend == "nllb" and getattr(sys, "frozen", False):
+                continue
             self.translate_combo.addItem(
                 {
                     "llamacpp": "LLM via llama.cpp (best quality)",
@@ -326,10 +332,10 @@ class ControlPanel(QWidget):
     def _export_folder(self):
         from pathlib import Path
 
-        from ..config import PROJECT_ROOT
+        from ..config import DATA_ROOT
 
         folder = Path(self.export_dir_edit.text().strip() or self.cfg.export.directory)
-        return folder if folder.is_absolute() else PROJECT_ROOT / folder
+        return folder if folder.is_absolute() else DATA_ROOT / folder
 
     def _open_export_folder(self) -> None:
         import os
@@ -358,6 +364,11 @@ class ControlPanel(QWidget):
         )
         subtitle_file.clicked.connect(self.subtitle_file_requested.emit)
         row.addWidget(subtitle_file, stretch=1)
+
+        models = QPushButton("Models...")
+        models.setToolTip("Download or check the runtime and models")
+        models.clicked.connect(self.models_requested.emit)
+        row.addWidget(models, stretch=1)
 
         self.status_label = QLabel("Idle")
         self.status_label.setAlignment(Qt.AlignRight | Qt.AlignVCenter)
@@ -537,6 +548,15 @@ class ControlPanel(QWidget):
         else:
             self._tick.stop()
             self.level_bar.setValue(0)
+
+    def set_starting(self, starting: bool) -> None:
+        """Show that the models are loading onto the GPU."""
+        self.start_button.setEnabled(not starting)
+        self.start_button.setText("Loading models..." if starting else "Start")
+        self.status_label.setText("Loading models..." if starting else "Idle")
+        self.audio_group.setEnabled(not starting)
+        self.model_group.setEnabled(not starting)
+        self.export_group.setEnabled(not starting)
 
     def _on_start_clicked(self) -> None:
         if self._running:

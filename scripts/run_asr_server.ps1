@@ -24,7 +24,7 @@ param(
     [int]$Port = 8090,
     [int]$ContextSize = 4096,
     [int]$GpuLayers = 99,
-    [string]$Device = "Vulkan0",
+    [string]$Device = "",   # empty = the GPU with the most memory
     [switch]$Cpu
 )
 
@@ -73,7 +73,9 @@ if ($Cpu) {
     Write-Host "Running on CPU (slow -- expect several seconds per segment)" -ForegroundColor Yellow
 }
 else {
-    $serverArgs += @("--gpu-layers", $GpuLayers, "--device", $Device)
+    if (-not $Device) { $Device = Resolve-GpuDevice $LlamaServer }
+    $serverArgs += @("--gpu-layers", $GpuLayers)
+    if ($Device) { $serverArgs += @("--device", $Device) }
 }
 
 Write-Host "Starting R2T2 ASR server on http://127.0.0.1:$Port" -ForegroundColor Green

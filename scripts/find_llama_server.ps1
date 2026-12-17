@@ -9,6 +9,23 @@
     PATH and the winget package folder directly.
 #>
 
+function Resolve-GpuDevice {
+    <#
+        The GPU with the most memory, e.g. "Vulkan1". Laptops also expose the
+        integrated GPU as a Vulkan device, and the numbering is not stable (it
+        swapped on the test machine after a driver update), so choose by
+        memory rather than by index. Returns "" if no GPU is listed.
+    #>
+    param([string]$Server)
+    $best = ""; $bestMib = -1
+    foreach ($line in (& $Server --list-devices 2>&1 | ForEach-Object { "$_" })) {
+        if ($line -match '^\s*(\w+\d+):\s*.+?\((\d+)\s*MiB') {
+            if ([int]$Matches[2] -gt $bestMib) { $best = $Matches[1]; $bestMib = [int]$Matches[2] }
+        }
+    }
+    return $best
+}
+
 function Resolve-LlamaServer {
     param([string]$Name = "llama-server")
 

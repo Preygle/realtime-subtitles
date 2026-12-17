@@ -14,7 +14,7 @@ import threading
 import time
 from pathlib import Path
 
-from ..config import PROJECT_ROOT, TranslateConfig
+from ..config import DATA_ROOT, TranslateConfig
 from ..languages import to_flores
 from .base import Translation, TranslationRequest, Translator
 
@@ -29,7 +29,7 @@ class NllbTranslator(Translator):
 
         model_dir = Path(cfg.ct2_model_dir)
         if not model_dir.is_absolute():
-            model_dir = PROJECT_ROOT / model_dir
+            model_dir = DATA_ROOT / model_dir
         if not (model_dir / "model.bin").is_file():
             raise FileNotFoundError(
                 f"No CTranslate2 NLLB model at {model_dir}. "

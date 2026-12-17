@@ -77,7 +77,13 @@ class Progress:
 
 
 def find_ffmpeg(name: str = "ffmpeg") -> str | None:
-    """Locate ffmpeg on PATH, or in the usual Windows install spots."""
+    """Locate ffmpeg: the copy downloaded in the app, PATH, or usual spots."""
+    from .components import BY_ID, find_in
+
+    exe_name = f"{name}.exe" if sys.platform == "win32" else name
+    bundled = find_in(BY_ID["ffmpeg"].path, exe_name)
+    if bundled is not None:
+        return str(bundled)
     found = shutil.which(name)
     if found:
         return found

@@ -15,3 +15,6 @@ bench/
 
 # Saved subtitles/transcripts may contain private conversations.
 transcripts/
+
+# Packaging output
+build/

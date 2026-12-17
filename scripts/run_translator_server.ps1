@@ -22,7 +22,7 @@ param(
     [int]$Port = 8081,
     [int]$ContextSize = 4096,
     [int]$GpuLayers = 99,
-    [string]$Device = "Vulkan0",
+    [string]$Device = "",   # empty = the GPU with the most memory
     [switch]$Cpu
 )
 
@@ -56,7 +56,9 @@ if ($Cpu) {
     $serverArgs += @("--gpu-layers", "0")
 }
 else {
-    $serverArgs += @("--gpu-layers", $GpuLayers, "--device", $Device)
+    if (-not $Device) { $Device = Resolve-GpuDevice $LlamaServer }
+    $serverArgs += @("--gpu-layers", $GpuLayers)
+    if ($Device) { $serverArgs += @("--device", $Device) }
 }
 
 Write-Host "Starting translator server on http://127.0.0.1:$Port" -ForegroundColor Green

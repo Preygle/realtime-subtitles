@@ -10,12 +10,34 @@ from __future__ import annotations
 import dataclasses
 import json
 import os
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_CONFIG_PATH = PROJECT_ROOT / "config.json"
+
+
+def _data_root() -> Path:
+    """Where models, settings, logs and transcripts live.
+
+    Running from a source checkout keeps everything in the repository, as
+    before. The installed app lives in Program Files, which users can't write
+    to, so it uses %LOCALAPPDATA%\\RealtimeSubtitles instead. RTSUBS_HOME
+    overrides both (used by tests).
+    """
+    override = os.environ.get("RTSUBS_HOME")
+    if override:
+        return Path(override)
+    if getattr(sys, "frozen", False):
+        local = os.environ.get("LOCALAPPDATA") or str(Path.home() / "AppData" / "Local")
+        return Path(local) / "RealtimeSubtitles"
+    return PROJECT_ROOT
+
+
+DATA_ROOT = _data_root()
+MODELS_DIR = DATA_ROOT / "models"
+DEFAULT_CONFIG_PATH = DATA_ROOT / "config.json"
 
 # The pipeline resamples everything to this rate before it reaches the VAD or
 # the ASR backend.  R2T2/Qwen3-ASR expects 16 kHz mono.

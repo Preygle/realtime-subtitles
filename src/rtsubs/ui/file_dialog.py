@@ -30,6 +30,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .. import components
 from ..config import AppConfig
 from ..languages import ui_choices
 from ..offline import MEDIA_SUFFIXES, MediaError, subtitle_file
@@ -46,6 +47,7 @@ _FILTER = (
 class _Bridge(QObject):
     progress = Signal(object)
     finished = Signal(object, str)
+    status = Signal(str)
 
 
 def _human(seconds: float) -> str:
@@ -57,9 +59,11 @@ def _human(seconds: float) -> str:
 class FileSubtitleDialog(QDialog):
     """Pick a video or audio file and write subtitle files for it."""
 
-    def __init__(self, cfg: AppConfig, parent: QWidget | None = None) -> None:
+    def __init__(self, cfg: AppConfig, parent: QWidget | None = None, servers=None) -> None:
         super().__init__(parent)
         self.cfg = cfg
+        #: Starts the model servers if live captioning hasn't already.
+        self._servers = servers
         self._cancel = threading.Event()
         self._worker: threading.Thread | None = None
         self._result = None
@@ -79,6 +83,7 @@ class FileSubtitleDialog(QDialog):
         self._bridge = _Bridge()
         self._bridge.progress.connect(self._on_progress, Qt.QueuedConnection)
         self._bridge.finished.connect(self._on_finished, Qt.QueuedConnection)
+        self._bridge.status.connect(self.status_label.setText, Qt.QueuedConnection)
 
     # -- construction ----------------------------------------------------
     def _build_input_group(self) -> QGroupBox:
@@ -256,6 +261,14 @@ class FileSubtitleDialog(QDialog):
             error = ""
             result = None
             try:
+                missing = components.missing(cfg)
+                if missing:
+                    raise MediaError(
+                        "Download these first (Models button in the main window): "
+                        + ", ".join(c.label for c in missing))
+                if self._servers is not None:
+                    self._bridge.status.emit("Loading models...")
+                    self._servers.ensure(cfg)
                 result = subtitle_file(
                     media,
                     cfg,

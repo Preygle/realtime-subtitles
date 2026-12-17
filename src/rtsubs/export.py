@@ -21,7 +21,7 @@ import logging
 from pathlib import Path
 from typing import TYPE_CHECKING, TextIO
 
-from .config import PROJECT_ROOT, ExportConfig
+from .config import DATA_ROOT, ExportConfig
 
 if TYPE_CHECKING:  # pragma: no cover
     from .pipeline import SubtitleEvent
@@ -134,7 +134,7 @@ class TranscriptRecorder:
 
         folder = Path(directory or cfg.directory)
         if not folder.is_absolute():
-            folder = PROJECT_ROOT / folder
+            folder = DATA_ROOT / folder
         folder.mkdir(parents=True, exist_ok=True)
         self.folder = folder
 

@@ -48,35 +48,54 @@ one app, or need an NVIDIA card. This one:
 
 ## 🚀 Quick start
 
-**1. Install**
+### Install the app (recommended)
+
+1. Download **`RealtimeSubtitles-<version>-Setup.exe`** from the
+   [latest release](https://github.com/Preygle/realtime-subtitles/releases/latest)
+   and run it. It installs for your user only — no administrator prompt.
+2. On first launch the **Models** window opens. The items you need are already
+   ticked (the llama.cpp GPU runtime plus speech and translation models,
+   ~5 GB); click **Download selected**. Downloads resume if your connection
+   drops. Already have the model files? Use **Import from folder...** instead.
+3. Press **Start** and play anything.
+
+The app starts and stops the model servers itself and picks your discrete GPU
+automatically. Models, settings, logs and transcripts live in
+`%LOCALAPPDATA%\RealtimeSubtitles` and are kept if you uninstall.
+
+> **"Windows protected your PC"?** The installer isn't code-signed yet, so
+> SmartScreen warns about it. Click **More info → Run anyway**. A portable
+> `.zip` is on the release page too if you'd rather not install.
+
+### Run from source
 
 ```powershell
 git clone https://github.com/Preygle/realtime-subtitles.git
 cd realtime-subtitles
 pip install -e ".[gui,audio,fast,vad]"
-winget install ggml.llamacpp
+python -m rtsubs
 ```
+
+The Models window handles the downloads here too (into the repo's `models\`
+folder). If you prefer the command line, `scripts\download_models.ps1` and
+`start_subtitles.bat` still work.
 
 > Already have `onnxruntime-directml`? Leave out `vad`: it works for the VAD
 > as-is, and installing both onnxruntime packages breaks them.
 
-**2. Download the models** (~4.8 GB, resumable if your connection drops)
-
-```powershell
-powershell -ExecutionPolicy Bypass -File scripts\download_models.ps1
-```
-
-**3. Run**
-
-Double-click **`start_subtitles.bat`**, press **Start**, and play anything.
-
-The launcher starts both model servers, waits for them to load onto the GPU,
-opens the app, and shuts the servers down again when you close it (freeing
-the VRAM for games). Use `start_subtitles.bat keep` to leave them running.
-
 > **Try it before downloading anything:** `python -m rtsubs --asr mock --translate passthrough`
 > runs the whole capture → VAD → overlay pipeline with a fake model, so you
 > can confirm your audio device works first.
+
+### Build the installer yourself
+
+```powershell
+pip install pyinstaller
+winget install JRSoftware.InnoSetup
+powershell -ExecutionPolicy Bypass -File packaging\build.ps1
+```
+
+Output lands in `build\`: the installer, a portable zip and the app folder.
 
 <details>
 <summary><b>Screenshot: control panel</b></summary>

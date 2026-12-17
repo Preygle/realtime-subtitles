@@ -17,7 +17,7 @@ import sys
 import time
 from pathlib import Path
 
-from .config import DEFAULT_CONFIG_PATH, PROJECT_ROOT, AppConfig
+from .config import DATA_ROOT, DEFAULT_CONFIG_PATH, AppConfig
 from .util.logging import setup_logging
 
 log = logging.getLogger("rtsubs")
@@ -148,6 +148,29 @@ def cmd_devices() -> int:
     return 0
 
 
+def _start_servers(cfg: AppConfig):
+    """Start the model servers the settings need; None (with a message) on failure.
+
+    Servers that are already running are reused and left alone afterwards.
+    """
+    from .components import missing
+    from .servers import ServerError, ServerManager
+
+    gaps = missing(cfg)
+    if gaps:
+        print("Missing downloads: " + ", ".join(c.label for c in gaps)
+              + "\nOpen the app and use Models... to download them.", file=sys.stderr)
+        return None
+    manager = ServerManager()
+    try:
+        manager.ensure(cfg, on_status=lambda m: print(f"  {m}", file=sys.stderr, flush=True))
+    except ServerError as exc:
+        print(exc, file=sys.stderr)
+        manager.stop(cfg)
+        return None
+    return manager
+
+
 def cmd_file(cfg: AppConfig, args: argparse.Namespace) -> int:
     """Subtitle one media file, showing progress on a single line."""
     from .offline import MediaError, subtitle_file
@@ -175,6 +198,9 @@ def cmd_file(cfg: AppConfig, args: argparse.Namespace) -> int:
             flush=True,
         )
 
+    servers = _start_servers(cfg)
+    if servers is None:
+        return 1
     print(f"Subtitling {args.file.name}", file=sys.stderr, flush=True)
     try:
         result = subtitle_file(
@@ -187,6 +213,8 @@ def cmd_file(cfg: AppConfig, args: argparse.Namespace) -> int:
     except MediaError as exc:
         print(f"\n{exc}", file=sys.stderr)
         return 1
+    finally:
+        servers.stop(cfg)
     print(file=sys.stderr)
 
     if not result.lines:
@@ -271,11 +299,15 @@ def cmd_console(cfg: AppConfig, args: argparse.Namespace) -> int:
     def on_status(level: str, message: str) -> None:
         print(f"  ({level}) {message}", file=sys.stderr, flush=True)
 
+    servers = _start_servers(cfg)
+    if servers is None:
+        return 1
     pipeline = SubtitlePipeline(cfg, on_event, on_status, source=source)
     try:
         pipeline.start()
     except Exception as exc:
         print(f"Failed to start: {exc}", file=sys.stderr)
+        servers.stop(cfg)
         return 1
 
     print("Listening. Press Ctrl+C to stop.", file=sys.stderr, flush=True)
@@ -290,6 +322,7 @@ def cmd_console(cfg: AppConfig, args: argparse.Namespace) -> int:
         print("\nStopping...", file=sys.stderr)
     finally:
         pipeline.stop()
+        servers.stop(cfg)
     return 0
 
 
@@ -299,7 +332,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cfg = AppConfig.load(args.config)
     apply_overrides(cfg, args)
-    setup_logging(cfg.log_level, PROJECT_ROOT / "logs" / "rtsubs.log")
+    setup_logging(cfg.log_level, DATA_ROOT / "logs" / "rtsubs.log")
 
     if args.devices:
         return cmd_devices()

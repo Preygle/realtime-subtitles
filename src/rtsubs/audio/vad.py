@@ -23,7 +23,7 @@ from pathlib import Path
 
 import numpy as np
 
-from ..config import SAMPLE_RATE, PROJECT_ROOT, VadConfig
+from ..config import MODELS_DIR, SAMPLE_RATE, VadConfig
 from . import dsp
 
 log = logging.getLogger(__name__)
@@ -34,7 +34,7 @@ FRAME_MS = FRAME_SAMPLES * 1000 // SAMPLE_RATE  # 32 ms
 #: Trailing samples of the previous frame that Silero v5 expects prepended.
 _CONTEXT_SAMPLES = 64
 
-SILERO_MODEL_PATH = PROJECT_ROOT / "models" / "silero_vad.onnx"
+SILERO_MODEL_PATH = MODELS_DIR / "silero_vad.onnx"
 
 
 class Vad(ABC):

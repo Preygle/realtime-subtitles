@@ -21,9 +21,11 @@ def setup_logging(level: str = "INFO", log_file: Path | None = None) -> None:
         "%(asctime)s %(levelname)-7s %(name)-22s %(message)s", datefmt="%H:%M:%S"
     )
 
-    stream = logging.StreamHandler(sys.stderr)
-    stream.setFormatter(fmt)
-    root.addHandler(stream)
+    # The installed app is a windowed .exe with no console at all.
+    if sys.stderr is not None:
+        stream = logging.StreamHandler(sys.stderr)
+        stream.setFormatter(fmt)
+        root.addHandler(stream)
 
     if log_file is not None:
         log_file.parent.mkdir(parents=True, exist_ok=True)
