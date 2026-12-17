@@ -7,6 +7,7 @@
         dist\RealtimeSubtitles\                      the app folder
         installer\RealtimeSubtitles-<ver>-Setup.exe  the installer
         RealtimeSubtitles-<ver>-portable.zip         the app folder, zipped
+        RealtimeSubtitles-<ver>-extension.zip        the browser extension
 
     Needs: pip install pyinstaller, and Inno Setup 6 (winget install JRSoftware.InnoSetup).
     Models are not bundled; the app downloads them on first run.
@@ -36,6 +37,8 @@ $pyiArgs = @(
     "--add-data", "$root\src\rtsubs\ui\icon.ico;rtsubs\ui",
     # soundcard reads its C header files at runtime.
     "--collect-data", "soundcard",
+    # The browser extension's service; parts are imported lazily.
+    "--collect-submodules", "websockets",
     "--distpath", "build\dist", "--workpath", "build\work", "--specpath", "build"
 )
 foreach ($module in $exclude) { $pyiArgs += @("--exclude-module", $module) }
@@ -45,6 +48,14 @@ if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
 $app = "build\dist\RealtimeSubtitles"
 $sizeMb = [math]::Round(((Get-ChildItem $app -Recurse | Measure-Object Length -Sum).Sum / 1MB), 0)
 Write-Host "App folder: $app ($sizeMb MB)" -ForegroundColor Cyan
+
+# The browser extension ships inside the app folder (Load unpacked from there)
+# and as its own zip for the release page.
+Copy-Item -Recurse -Force extension "$app\extension"
+$extZip = "build\RealtimeSubtitles-$version-extension.zip"
+if (Test-Path $extZip) { Remove-Item $extZip }
+Compress-Archive -Path "extension\*" -DestinationPath $extZip -CompressionLevel Optimal
+Write-Host "Extension zip: $extZip" -ForegroundColor Cyan
 
 $zip = "build\RealtimeSubtitles-$version-portable.zip"
 if (Test-Path $zip) { Remove-Item $zip }

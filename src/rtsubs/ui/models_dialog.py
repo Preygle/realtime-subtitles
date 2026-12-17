@@ -135,11 +135,17 @@ class ModelsDialog(QDialog):
     def refresh(self) -> None:
         needed = {c.id for c in components.needed(self.cfg)}
         missing = {c.id for c in components.missing(self.cfg)}
+        browser = {c.id for c in components.needed_for_browser(self.cfg)} - needed
+        browser_missing = {c.id for c in components.missing(self.cfg, browser=True)}
         for comp in components.COMPONENTS:
             check, status, bar = self._rows[comp.id]
             installed = comp.installed()
-            # e.g. a llama.cpp installed with winget: usable, so not pre-ticked.
-            found_elsewhere = not installed and comp.id in needed and comp.id not in missing
+            # e.g. a llama.cpp installed with winget, or Node.js standing in
+            # for deno: usable, so not pre-ticked.
+            found_elsewhere = not installed and (
+                (comp.id in needed and comp.id not in missing)
+                or (comp.id in browser and comp.id not in browser_missing)
+            )
             check.setEnabled(not installed and self._worker is None)
             check.setChecked(comp.id in missing)
             bar.setVisible(False)
@@ -149,6 +155,8 @@ class ModelsDialog(QDialog):
                 status.setText("<span style='color:#3fb950'>Found on this PC</span>")
             elif comp.id in needed:
                 status.setText("<span style='color:#d29922'>Needed - not downloaded</span>")
+            elif comp.id in browser:
+                status.setText("For the browser extension")
             else:
                 status.setText("Optional")
         self._update_summary()

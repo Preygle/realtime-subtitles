@@ -42,7 +42,12 @@ Name: "{autoprograms}\Realtime Subtitles"; Filename: "{app}\RealtimeSubtitles.ex
 Name: "{autodesktop}\Realtime Subtitles"; Filename: "{app}\RealtimeSubtitles.exe"; Tasks: desktopicon
 
 [Run]
+; Lets the browser extension start the app (Chrome, Edge; current user).
+Filename: "{app}\RealtimeSubtitles.exe"; Parameters: "--register-native-host"; StatusMsg: "Connecting the browser extension..."; Flags: runhidden waituntilterminated
 Filename: "{app}\RealtimeSubtitles.exe"; Description: "{cm:LaunchProgram,Realtime Subtitles}"; Flags: nowait postinstall skipifsilent
+
+[UninstallRun]
+Filename: "{app}\RealtimeSubtitles.exe"; Parameters: "--unregister-native-host"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterNativeHost"
 
 [Messages]
 ; Models live in %LOCALAPPDATA%\RealtimeSubtitles and survive an uninstall,

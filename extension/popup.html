@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Realtime Subtitles</title>
+  <style>
+    :root { color-scheme: light dark; --muted: #6b7280; --accent: #3c5c96; --bar: #d8dee9; }
+    @media (prefers-color-scheme: dark) { :root { --muted: #9aa3b2; --accent: #8fb0ea; --bar: #2c3240; } }
+    body { width: 320px; margin: 0; padding: 14px 16px 16px; font: 13px/1.4 "Segoe UI", system-ui, sans-serif; }
+    header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+    header img { width: 28px; height: 28px; }
+    header h1 { font-size: 15px; margin: 0; flex: 1; }
+    label.row { display: flex; align-items: center; justify-content: space-between; margin: 8px 0; gap: 12px; }
+    select { width: 170px; padding: 3px 4px; font: inherit; }
+    .card { margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--bar); }
+    .title { font-weight: 600; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .muted { color: var(--muted); }
+    .progress { height: 6px; border-radius: 3px; background: var(--bar); margin: 8px 0 4px; overflow: hidden; position: relative; }
+    .progress > div { position: absolute; top: 0; bottom: 0; background: var(--accent); }
+    .progress > .head { width: 2px; background: currentColor; }
+    .buttons { display: flex; gap: 8px; margin-top: 10px; }
+    button { flex: 1; padding: 5px 0; font: inherit; cursor: pointer; }
+    button:disabled { cursor: default; }
+    #live { width: 100%; margin-top: 10px; padding: 6px 0; font-weight: 600; }
+    #liveNote { margin-top: 6px; font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <img src="icons/icon32.png" alt="">
+    <h1>Realtime Subtitles</h1>
+    <input type="checkbox" id="enabled" title="Subtitles on all sites">
+  </header>
+
+  <label class="row">Subtitles in <select id="target"></select></label>
+  <label class="row">Spoken language <select id="spoken"></select></label>
+  <label class="row"><span>On <b id="site">this site</b></span><input type="checkbox" id="siteOn"></label>
+
+  <div class="card" id="card">
+    <div class="title" id="videoTitle">No video on this page</div>
+    <div class="muted" id="state">Play a video and subtitles are prepared ahead of it.</div>
+    <div class="progress" id="progress" hidden><div id="ready"></div><div class="head" id="head"></div></div>
+    <div class="muted" id="detail"></div>
+    <button id="live" hidden>Start live captions</button>
+    <div class="muted" id="liveNote" hidden>Captions this tab's sound as it plays. They appear a moment after the speech, as with the desktop app's live captions.</div>
+    <div class="buttons">
+      <button id="srt" disabled>Save .srt</button>
+      <button id="vtt" disabled>Save .vtt</button>
+    </div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

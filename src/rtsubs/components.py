@@ -7,7 +7,7 @@ resumable and optional where possible.
 Each component knows where it comes from, where it goes, and when it is
 needed: the runtime, VAD and speech-recognition model always; a translator
 model only when that translator is selected; ffmpeg only for subtitling video
-files.
+files; yt-dlp and a JavaScript runtime only for the browser extension.
 """
 
 from __future__ import annotations
@@ -56,7 +56,8 @@ class Component:
 
     @property
     def path(self) -> Path:
-        return (RUNTIME_DIR if self.is_archive else MODELS_DIR) / self.target
+        tool = self.is_archive or self.target.endswith(".exe")
+        return (RUNTIME_DIR if tool else MODELS_DIR) / self.target
 
     def installed(self) -> bool:
         if self.is_archive:
@@ -125,6 +126,25 @@ COMPONENTS: tuple[Component, ...] = (
         "ffmpeg",
         "ffmpeg.exe",
     ),
+    Component(
+        "yt-dlp",
+        "yt-dlp",
+        "Finds the audio stream of videos on websites (browser extension)",
+        # Not pinned: sites change often and only a current yt-dlp keeps up.
+        "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe",
+        24,
+        "yt-dlp.exe",
+    ),
+    Component(
+        "deno",
+        "Deno JavaScript runtime",
+        "Lets yt-dlp read YouTube (browser extension; not needed if Node.js is installed)",
+        "https://github.com/denoland/deno/releases/latest/download/"
+        "deno-x86_64-pc-windows-msvc.zip",
+        44,
+        "deno",
+        "deno.exe",
+    ),
 )
 
 BY_ID = {c.id: c for c in COMPONENTS}
@@ -144,15 +164,38 @@ def needed(cfg: AppConfig) -> list[Component]:
     return [BY_ID[i] for i in ids]
 
 
-def missing(cfg: AppConfig) -> list[Component]:
+def needed_for_browser(cfg: AppConfig) -> list[Component]:
+    """Components the browser extension's pre-generation needs."""
+    return needed(cfg) + [BY_ID["ffmpeg"], BY_ID["yt-dlp"], BY_ID["deno"]]
+
+
+def find_tool(component_id: str) -> str | None:
+    """A downloaded tool, or the same tool already installed on this PC."""
+    comp = BY_ID[component_id]
+    exe = comp.executable or comp.target
+    if comp.is_archive:
+        found = find_in(comp.path, exe)
+    else:
+        found = comp.path if comp.path.is_file() else None
+    if found is not None:
+        return str(found)
+    if component_id == "deno":
+        # yt-dlp can use Node.js instead.
+        return shutil.which("deno") or shutil.which("node")
+    return shutil.which(exe)
+
+
+def missing(cfg: AppConfig, browser: bool = False) -> list[Component]:
     from .servers import find_llama_server
 
     gaps = []
-    for comp in needed(cfg):
+    for comp in needed_for_browser(cfg) if browser else needed(cfg):
         if comp.installed():
             continue
         # A llama.cpp already on this PC (PATH or winget) works just as well.
         if comp.id == "llama-runtime" and find_llama_server():
+            continue
+        if comp.id in ("ffmpeg", "yt-dlp", "deno") and find_tool(comp.id):
             continue
         gaps.append(comp)
     return gaps

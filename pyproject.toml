@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "rtsubs"
-version = "1.0.0"
+version = "1.1.0"
 license = "MIT"
 description = "Live, local, translated subtitles for anything playing on your PC"
 readme = "README.md"
@@ -13,6 +13,8 @@ dependencies = [
     "numpy>=1.26",
     "requests>=2.31",
     "scipy>=1.11",
+    # The browser extension's local service.
+    "websockets>=13",
 ]
 
 [project.optional-dependencies]

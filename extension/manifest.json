@@ -1,0 +1,46 @@
+{
+  "manifest_version": 3,
+  "name": "Realtime Subtitles",
+  "version": "1.1.0",
+  "description": "Subtitles for videos on any website, translated and prepared ahead of playback by the Realtime Subtitles app on your PC.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3vJNbUq7IJTcebSB6RRtrFPM1tRxGcnirM9fyTN7QR/uPywAASAEt/aDOhf5CLeGD/5zsX9UrWRQr6qb+ULnTsJ6dkF1a3ScA9oAX1gG2UAzGIVSHNM6T+b1qQE3gz1BnpGfoLM9FFEkBCfPFFI5SHYR0KyN+NzRUMDhMNPgEuUbxRwLn7Rgtn1ceFIYOQbl3y4v8Pu40f+4NKrNVNxt+q/zjOuP39mmhN1yanKBJ/HRSwiwfhxOPJ5uib+bwAU/1Wy8440qrjoD+lW0MElCpFGOezpBWX/sOKPOCasQctb5QGVrQKVMbemqjY2/nnuhiSuggs7D1XYz33TCQhQrXwIDAQAB",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "32": "icons/icon32.png"
+    }
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "permissions": [
+    "nativeMessaging",
+    "storage",
+    "webRequest",
+    "tabCapture",
+    "offscreen"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "<all_urls>"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "all_frames": true,
+      "run_at": "document_idle"
+    }
+  ],
+  "minimum_chrome_version": "116"
+}

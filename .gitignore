@@ -18,3 +18,8 @@ transcripts/
 
 # Packaging output
 build/
+
+# browser-extension service (runtime state)
+cache/
+service.json
+native_host/

@@ -55,6 +55,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--out", type=Path, help="--file: where to write (default: next to the media)")
     parser.add_argument("--wav", type=Path, help="replay a WAV file instead of a device")
+    parser.add_argument("--service", action="store_true",
+                        help="run the background service the browser extension uses")
+    parser.add_argument("--register-native-host", action="store_true",
+                        help="let Chrome/Edge start the app for the extension, then exit")
+    parser.add_argument("--unregister-native-host", action="store_true",
+                        help="undo --register-native-host, then exit")
     parser.add_argument("--loop-wav", action="store_true", help="loop the WAV file")
 
     parser.add_argument("--source", choices=("loopback", "input"))
@@ -327,13 +333,36 @@ def cmd_console(cfg: AppConfig, args: argparse.Namespace) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
+    raw = sys.argv[1:] if argv is None else argv
+    # Chrome/Edge start a native host with the extension's origin (and
+    # --parent-window) as arguments; stdout then belongs to the browser.
+    if any(a.startswith("chrome-extension://") for a in raw) or "--native-host" in raw:
+        setup_logging("INFO", DATA_ROOT / "logs" / "native_host.log")
+        from .service.host import run_host
+
+        return run_host()
+
     _force_utf8_console()
     args = build_parser().parse_args(argv)
 
     cfg = AppConfig.load(args.config)
     apply_overrides(cfg, args)
-    setup_logging(cfg.log_level, DATA_ROOT / "logs" / "rtsubs.log")
+    log_name = "service.log" if args.service else "rtsubs.log"
+    setup_logging(cfg.log_level, DATA_ROOT / "logs" / log_name)
 
+    if args.register_native_host or args.unregister_native_host:
+        from .service import host
+
+        if args.unregister_native_host:
+            host.unregister()
+            print("Browser extension host removed.")
+        else:
+            print(f"Browser extension host registered: {host.register()}")
+        return 0
+    if args.service:
+        from .service.server import run_service
+
+        return run_service(cfg)
     if args.devices:
         return cmd_devices()
     if args.file:

@@ -1,4 +1,4 @@
-"""Draw the app icon (src/rtsubs/ui/icon.ico): two subtitle bars on a dark tile.
+"""Draw the app icon (src/rtsubs/ui/icon.ico, extension/icons): two subtitle bars on a dark tile.
 
     python packaging/make_icon.py
 """
@@ -24,6 +24,13 @@ def draw(size: int = 1024) -> Image.Image:
     return img
 
 
+EXTENSION_ICONS = Path(__file__).resolve().parents[1] / "extension" / "icons"
+
 if __name__ == "__main__":
-    draw().save(OUT, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
+    art = draw()
+    art.save(OUT, sizes=[(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)])
     print("wrote", OUT)
+    EXTENSION_ICONS.mkdir(parents=True, exist_ok=True)
+    for size in (16, 32, 48, 128):
+        art.resize((size, size), Image.LANCZOS).save(EXTENSION_ICONS / f"icon{size}.png")
+    print("wrote", EXTENSION_ICONS)
