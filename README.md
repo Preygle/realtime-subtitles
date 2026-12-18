@@ -2,36 +2,62 @@
 
 # 🎬 Realtime Subtitles
 
-**Live, translated subtitles for anything playing on your PC — fully local.**<br>
-**Plus a browser extension that prepares Netflix-style subtitles ahead of playback on almost any video site.**
+**Translated, Netflix-style subtitles for videos on almost any website — prepared before you reach them.**<br>
+**Plus live captions for anything else playing on your PC. Fully local: no cloud, no account.**
 
-Speech recognition with [Confucius4-R2T2](https://github.com/netease-youdao/Confucius4-R2T2), translation with a local LLM,<br>
-drawn as a click-through overlay on top of any video, game, stream or call.
+A **Chrome / Edge extension** and a **Windows app**. Speech recognition with
+[Confucius4-R2T2](https://github.com/netease-youdao/Confucius4-R2T2) and translation with a local LLM,
+both running on your own GPU.
 
 [![tests](https://github.com/Preygle/realtime-subtitles/actions/workflows/tests.yml/badge.svg)](https://github.com/Preygle/realtime-subtitles/actions/workflows/tests.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![Windows](https://img.shields.io/badge/platform-Windows-0078D6?logo=windows&logoColor=white)
+![Chrome and Edge](https://img.shields.io/badge/extension-Chrome%20%7C%20Edge-4285F4?logo=googlechrome&logoColor=white)
 ![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD%20%7C%20NVIDIA%20%7C%20Intel)-AC162C)
 ![Offline](https://img.shields.io/badge/cloud-none-2ea44f)
 
-<img src="docs/demo.png" alt="English subtitles overlaid on a video whose audio is Japanese" width="820">
+<img src="docs/extension_demo.png" alt="The browser extension showing two-line Spanish subtitles over a video with English narration, with its toolbar popup open saying the whole video is ready" width="820">
+
+<sub>The browser extension: Spanish subtitles for an English video, prepared ahead of playback.</sub>
+
+**[⬇️ Download the latest release](https://github.com/Preygle/realtime-subtitles/releases/latest)** · [Quick start](#-quick-start) · [Browser extension guide](#-browser-extension)
 
 </div>
 
 ---
 
+## Two ways to use it
+
+| | 🌐 **Browser extension** | 🖥️ **Desktop live captions** |
+|---|---|---|
+| **For** | Videos on websites: YouTube, Vimeo, Twitch VODs, most streaming and embed players | Anything with sound: games, calls, streams, apps, local files |
+| **How** | Reads the video's audio **ahead of where you are watching** | Listens to your PC's audio as it plays |
+| **Subtitles** | Whole sentences, ready before they are spoken, never change; Netflix layout, in sync with pause, seek and speed | Appear 0.3–1 s after each sentence, in a click-through overlay on top of everything |
+| **Also** | Live captions for DRM-protected video (Netflix, Prime Video...) and live streams; save `.srt` / `.vtt` | Save transcripts; subtitle video and audio files |
+| **Start** | Install the app, add the extension, press play | Open the app, press **Start** |
+
+<details>
+<summary><b>Screenshot: desktop live captions</b></summary>
+<br>
+<img src="docs/demo.png" alt="English subtitles overlaid on a video whose audio is Japanese" width="820">
+</details>
+
+Both use the same models, downloaded once by the app.
+
+---
+
 ## Why this exists
 
-Most live-caption tools either send your audio to the cloud, only work inside
-one app, or need an NVIDIA card. This one:
+Most caption tools either send your audio to the cloud, only work inside one
+app or site, or need an NVIDIA card. This one:
 
+- 🌐 **Subtitles prepared ahead on any video site.** The browser extension reads the audio before you reach it, so each subtitle is a whole, translated sentence that appears on time and never changes, laid out to Netflix's subtitle rules ([guide](#-browser-extension)).
 - 🔒 **Runs 100% locally.** No API keys, no accounts, no per-minute billing, nothing leaves your machine.
 - 🖥️ **Captions anything.** Captures system audio (WASAPI loopback), so it works on YouTube, Netflix, games, Discord, Zoom, local files — anything with sound.
 - 🌏 **30 languages → English.** Auto-detects the spoken language, or you pick one.
 - 🟥 **Works on AMD GPUs.** Uses llama.cpp's Vulkan backend: no CUDA, no ROCm, no DirectML. Vulkan also covers NVIDIA and Intel GPUs (untested so far).
 - 🪟 **Click-through overlay.** Subtitles float on top of everything and your mouse passes straight through them.
-- 🌐 **Browser extension.** On video sites, subtitles are prepared *before* you reach them — whole sentences, laid out to Netflix's subtitle rules, in sync with the player ([below](#-browser-extension)).
 - 🎞️ **Subtitles existing files too.** Point it at a video or audio file and get `.srt` / `.vtt` / `.txt` back, many times faster than real time.
 - 📝 **Saves transcripts.** Optionally records every line as `.srt` / `.vtt` subtitles or a timestamped `.txt` transcript — handy for meeting notes or summaries.
 - 📜 **Stable text.** Committed lines never rewrite themselves — no flickering, no words changing while you read.
@@ -42,7 +68,8 @@ one app, or need an NVIDIA card. This one:
 | | |
 |---|---|
 | **Accuracy** | **89.5%** character accuracy on an hour of unscripted Japanese conversation |
-| **Speed** | ASR runs **12× faster than real time**; subtitles typically appear **0.3–1 s** after a sentence ends |
+| **Speed** | ASR runs **12× faster than real time**; live captions typically appear **0.3–1 s** after a sentence ends |
+| **Browser extension** | First subtitles **~20–30 s** after you first press play (models loading), then prepared up to **15 min ahead** of you |
 | **VRAM** | ~6 GB for recognition + translation together (fits a 10 GB card with room to spare) |
 | **Tested on** | AMD Radeon RX 6700M (10 GB), Windows 11, Python 3.13 |
 
@@ -50,7 +77,7 @@ one app, or need an NVIDIA card. This one:
 
 ## 🚀 Quick start
 
-### Install the app (recommended)
+### 1. Install the app
 
 1. Download **`RealtimeSubtitles-<version>-Setup.exe`** from the
    [latest release](https://github.com/Preygle/realtime-subtitles/releases/latest)
@@ -59,9 +86,7 @@ one app, or need an NVIDIA card. This one:
    ticked (the llama.cpp GPU runtime plus speech and translation models,
    ~5 GB); click **Download selected**. Downloads resume if your connection
    drops. Already have the model files? Use **Import from folder...** instead.
-3. Press **Start** and play anything.
-4. *Optional:* add the [browser extension](#-browser-extension) for subtitles
-   that are prepared ahead of playback on video sites.
+3. For live captions of anything on your PC, press **Start** and play something.
 
 The app starts and stops the model servers itself and picks your discrete GPU
 automatically. Models, settings, logs and transcripts live in
@@ -71,6 +96,19 @@ automatically. Models, settings, logs and transcripts live in
 > SmartScreen warns about it. Click **More info → Run anyway**. A portable
 > `.zip` is on the release page too if you'd rather not install.
 
+### 2. Add the browser extension (Chrome / Edge)
+
+1. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode** (top right).
+2. Click **Load unpacked** and choose `%LOCALAPPDATA%\Programs\Realtime Subtitles\extension`.
+   That folder comes with the app. You can also use the extension zip from the release page.
+3. In the app's **Models** window, download **ffmpeg**, **yt-dlp** and **deno**.
+   They are marked *For the browser extension*.
+4. Pin the extension, open a video on any site and press play. The app starts
+   by itself in the background.
+
+The [browser extension guide](#-browser-extension) covers which sites work,
+live captions for DRM-protected video, and what to do when something doesn't work.
+
 ### Run from source
 
 ```powershell
@@ -79,6 +117,9 @@ cd realtime-subtitles
 pip install -e ".[gui,audio,fast,vad]"
 python -m rtsubs
 ```
+
+For the browser extension, also run `python -m rtsubs --register-native-host`
+once and load the repo's `extension\` folder ([details](#set-it-up)).
 
 The Models window handles the downloads here too (into the repo's `models\`
 folder). If you prefer the command line, `scripts\download_models.ps1` and
@@ -110,7 +151,137 @@ extension zip and the app folder.
 
 ---
 
-## ⚙️ How it works
+## 🌐 Browser extension
+
+The desktop overlay captions sound as it plays, so each sentence appears while
+it is still being heard, and on Japanese the wording can change as the sentence
+completes. On a web page the app can do better. The extension finds the
+video, the app reads its audio **ahead of where you are watching**, and each
+subtitle is ready before the line is spoken. Subtitles are whole translated
+sentences laid out like Netflix's: they appear fully formed, never change,
+and follow the player when you pause, seek or change speed.
+
+```
+ web page                       extension                        desktop app (background service)
+ ────────                       ─────────                        ────────────────────────────────
+ <video> ─► finds the video,  ─► starts the app (native     ─►  reads the audio ahead of you:
+            playhead, streams    messaging), then talks          yt-dlp, or the player's own HLS/DASH stream
+                                 over a localhost WebSocket      ─► VAD ─► R2T2 ─► whole sentences ─► translator
+ overlay ◄── subtitles in sync ◄─────────────────────────────── ─► Netflix-style layout ─► cache
+            with video time
+```
+
+### Set it up
+
+**With the installed app** (Chrome or Edge):
+
+1. Install the app ([Quick start](#-quick-start)). The installer also registers
+   the small helper (a "native messaging host") that lets the extension start the app.
+2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
+   Click **Load unpacked** and pick the `extension` folder inside the app's
+   folder: `%LOCALAPPDATA%\Programs\Realtime Subtitles\extension` for a default
+   install. You can also unzip `RealtimeSubtitles-<version>-extension.zip`
+   from the [release page](https://github.com/Preygle/realtime-subtitles/releases/latest)
+   anywhere you like and pick that folder.
+3. Open the app's **Models** window and download **ffmpeg** and **yt-dlp**,
+   plus **deno** unless Node.js is installed. They are marked
+   *For the browser extension*. The speech and translation models are the same
+   ones the overlay uses.
+4. Pin the extension (the puzzle-piece menu), then open any video and press play.
+
+You don't need to start the app yourself: the extension starts it in the
+background. It shuts down after 10 minutes with no browser connected, which
+frees the GPU. The extension's ID is fixed, so it keeps working wherever the
+folder is. After updating the app, click the reload icon on the extension in
+`chrome://extensions`.
+
+**From source:** install the app as in [Run from source](#run-from-source).
+Register the helper once, then load `extension\` from the repo as in step 2:
+
+```powershell
+python -m rtsubs --register-native-host     # undo with --unregister-native-host
+```
+
+### Using it
+
+Press play and subtitles appear over the video. The first video takes about
+20–30 s while the models load. After that, the next minute is usually ready
+within 5–10 s, and the app keeps working up to 15 minutes ahead of you.
+Skipping ahead moves the work to the new position. Finished videos are cached,
+so watching again, or switching to another subtitle language, needs no new
+speech recognition.
+
+The **toolbar button** shows:
+- **Subtitles in**: the target language, or *Original language* for a transcript only.
+- **Spoken language**: leave it on *Auto-detect* unless detection gets it wrong.
+- **On this site**: turn the extension off for one site. The checkbox at the top turns it off everywhere.
+- **Progress**: what is ready, for example *Ready to 12:34 (3:10 ahead)*, and where the audio comes from.
+- **Save .srt / .vtt**: the subtitles prepared so far.
+- **Start live captions**: offered when a video can't be read ahead (see below).
+
+### Which sites work
+
+| Kind of site | Examples | What you get |
+|---|---|---|
+| Sites [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (~1,800) | YouTube, Vimeo, Dailymotion, Twitch VODs, Bilibili, Niconico, Reddit, X, Facebook, TED | Prepared ahead, whole video |
+| Pages with a plain `<video>` | Self-hosted video, blogs, course pages | Prepared ahead, whole video |
+| Players streaming HLS (`.m3u8`) or DASH (`.mpd`) | Most embed and streaming players, including ones that disguise their segments as images or stylesheets | Prepared ahead, whole video |
+| DRM-protected video | Netflix, Prime Video, Disney+, Max, Hulu, Crunchyroll | Live captions |
+| Live streams | Twitch or YouTube live, sports | Live captions |
+| Anything the app can't read | Videos behind a login, strict bot protection, players that hide their stream | Live captions |
+
+The app reads streams itself, without your browser's cookies. Videos that
+need you to be signed in, such as members-only or paid courses, usually need
+live captions.
+
+### Live captions (DRM-protected video and live streams)
+
+**DRM-protected streams are never decrypted or read.** For those, and for
+anything else that can't be read ahead, the toolbar button offers **Start
+live captions**:
+- Chrome hands the extension the tab's sound (you keep hearing it as normal).
+- The app captions it with the same real-time pipeline as the desktop overlay.
+- Captions appear about a second after the speech, two lines at a time.
+- **Stop live captions**, closing the tab, or going to another page ends them.
+
+### Subtitle layout
+
+Subtitles follow the Netflix Timed Text Style Guide:
+- At most 2 lines of up to 42 characters (16 for Chinese and Korean, 13 for Japanese), broken at natural points.
+- On screen between ⅚ s and 7 s, within reading speed (20 characters per second for English).
+- A 2-frame gap between subtitles, and short gaps closed so subtitles don't flicker.
+- Speech-recognition fragments are joined into whole sentences before
+  translation, so the translator never sees half a sentence.
+
+### Privacy
+
+- Your speech models run on your PC. The only outside requests are yt-dlp and
+  ffmpeg fetching the video's audio from the site you are watching.
+- The app listens only on `127.0.0.1`.
+- It accepts only this extension, which must present the extension's origin
+  and a random per-session token. Other websites can't talk to it.
+- Only the page address, the player's stream addresses, and the `Referer` and
+  `User-Agent` headers are passed to the app. Cookies never are.
+
+### When it doesn't work
+
+| The popup or the video says | Do this |
+|---|---|
+| *The Realtime Subtitles app isn't installed* | Reinstall the app, or from source run `python -m rtsubs --register-native-host`. Then reload the extension. |
+| *Open Realtime Subtitles > Models... and download: ...* | Download the listed items in the app's **Models** window. Subtitles start by themselves once they are in. |
+| *Couldn't read this video's audio* | The site refused the app's requests. Use **Start live captions**. |
+| *DRM-protected* or *Live streams can't be read ahead* | Use **Start live captions**. |
+| Nothing happens on a page | Reload the page after installing or reloading the extension. Very small videos (under about 200×110) are ignored. |
+| *The app stopped* | It shut down after being idle. Press play and it starts again. |
+
+The app's logs are in `%LOCALAPPDATA%\RealtimeSubtitles\logs` (`logs\` in the
+repo when run from source). `service.log` is the background service and
+`native_host.log` is the helper. Include them when you
+[open an issue](https://github.com/Preygle/realtime-subtitles/issues).
+
+---
+
+## ⚙️ How the desktop live captions work
 
 ```
  system audio ──► Silero VAD ──► segmenter ──► R2T2 ASR ──► LLM translator ──► overlay
@@ -374,136 +545,6 @@ being spoken; sessions with no speech leave no files behind. Saving is off by
 default — it records other people's speech, so check that's OK where you are.
 Long lines are split to the subtitle standard of two lines of 42 characters.
 
-## 🌐 Browser extension
-
-The desktop overlay captions sound as it plays, so each sentence appears while
-it is still being heard, and on Japanese the wording can change as the sentence
-completes. On a web page the app can do better. The extension finds the
-video, the app reads its audio **ahead of where you are watching**, and each
-subtitle is ready before the line is spoken. Subtitles are whole translated
-sentences laid out like Netflix's: they appear fully formed, never change,
-and follow the player when you pause, seek or change speed.
-
-```
- web page                       extension                        desktop app (background service)
- ────────                       ─────────                        ────────────────────────────────
- <video> ─► finds the video,  ─► starts the app (native     ─►  reads the audio ahead of you:
-            playhead, streams    messaging), then talks          yt-dlp, or the player's own HLS/DASH stream
-                                 over a localhost WebSocket      ─► VAD ─► R2T2 ─► whole sentences ─► translator
- overlay ◄── subtitles in sync ◄─────────────────────────────── ─► Netflix-style layout ─► cache
-            with video time
-```
-
-### Set it up
-
-**With the installed app** (Chrome or Edge):
-
-1. Install the app ([Quick start](#-quick-start)). The installer also registers
-   the small helper (a "native messaging host") that lets the extension start the app.
-2. Open `chrome://extensions` (or `edge://extensions`) and turn on **Developer mode**.
-   Click **Load unpacked** and pick the `extension` folder inside the app's
-   folder: `%LOCALAPPDATA%\Programs\Realtime Subtitles\extension` for a default
-   install. You can also unzip `RealtimeSubtitles-<version>-extension.zip`
-   from the [release page](https://github.com/Preygle/realtime-subtitles/releases/latest)
-   anywhere you like and pick that folder.
-3. Open the app's **Models** window and download **ffmpeg** and **yt-dlp**,
-   plus **deno** unless Node.js is installed. They are marked
-   *For the browser extension*. The speech and translation models are the same
-   ones the overlay uses.
-4. Pin the extension (the puzzle-piece menu), then open any video and press play.
-
-You don't need to start the app yourself: the extension starts it in the
-background. It shuts down after 10 minutes with no browser connected, which
-frees the GPU. The extension's ID is fixed, so it keeps working wherever the
-folder is. After updating the app, click the reload icon on the extension in
-`chrome://extensions`.
-
-**From source:** install the app as in [Run from source](#run-from-source).
-Register the helper once, then load `extension\` from the repo as in step 2:
-
-```powershell
-python -m rtsubs --register-native-host     # undo with --unregister-native-host
-```
-
-### Using it
-
-Press play and subtitles appear over the video. The first video takes about
-20–30 s while the models load. After that, the next minute is usually ready
-within 5–10 s, and the app keeps working up to 15 minutes ahead of you.
-Skipping ahead moves the work to the new position. Finished videos are cached,
-so watching again, or switching to another subtitle language, needs no new
-speech recognition.
-
-The **toolbar button** shows:
-- **Subtitles in**: the target language, or *Original language* for a transcript only.
-- **Spoken language**: leave it on *Auto-detect* unless detection gets it wrong.
-- **On this site**: turn the extension off for one site. The checkbox at the top turns it off everywhere.
-- **Progress**: what is ready, for example *Ready to 12:34 (3:10 ahead)*, and where the audio comes from.
-- **Save .srt / .vtt**: the subtitles prepared so far.
-- **Start live captions**: offered when a video can't be read ahead (see below).
-
-### Which sites work
-
-| Kind of site | Examples | What you get |
-|---|---|---|
-| Sites [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (~1,800) | YouTube, Vimeo, Dailymotion, Twitch VODs, Bilibili, Niconico, Reddit, X, Facebook, TED | Prepared ahead, whole video |
-| Pages with a plain `<video>` | Self-hosted video, blogs, course pages | Prepared ahead, whole video |
-| Players streaming HLS (`.m3u8`) or DASH (`.mpd`) | Most embed and streaming players, including ones that disguise their segments as images or stylesheets | Prepared ahead, whole video |
-| DRM-protected video | Netflix, Prime Video, Disney+, Max, Hulu, Crunchyroll | Live captions |
-| Live streams | Twitch or YouTube live, sports | Live captions |
-| Anything the app can't read | Videos behind a login, strict bot protection, players that hide their stream | Live captions |
-
-The app reads streams itself, without your browser's cookies. Videos that
-need you to be signed in, such as members-only or paid courses, usually need
-live captions.
-
-### Live captions (DRM-protected video and live streams)
-
-**DRM-protected streams are never decrypted or read.** For those, and for
-anything else that can't be read ahead, the toolbar button offers **Start
-live captions**:
-- Chrome hands the extension the tab's sound (you keep hearing it as normal).
-- The app captions it with the same real-time pipeline as the desktop overlay.
-- Captions appear about a second after the speech, two lines at a time.
-- **Stop live captions**, closing the tab, or going to another page ends them.
-
-### Subtitle layout
-
-Subtitles follow the Netflix Timed Text Style Guide:
-- At most 2 lines of up to 42 characters (16 for Chinese and Korean, 13 for Japanese), broken at natural points.
-- On screen between ⅚ s and 7 s, within reading speed (20 characters per second for English).
-- A 2-frame gap between subtitles, and short gaps closed so subtitles don't flicker.
-- Speech-recognition fragments are joined into whole sentences before
-  translation, so the translator never sees half a sentence.
-
-### Privacy
-
-- Your speech models run on your PC. The only outside requests are yt-dlp and
-  ffmpeg fetching the video's audio from the site you are watching.
-- The app listens only on `127.0.0.1`.
-- It accepts only this extension, which must present the extension's origin
-  and a random per-session token. Other websites can't talk to it.
-- Only the page address, the player's stream addresses, and the `Referer` and
-  `User-Agent` headers are passed to the app. Cookies never are.
-
-### When it doesn't work
-
-| The popup or the video says | Do this |
-|---|---|
-| *The Realtime Subtitles app isn't installed* | Reinstall the app, or from source run `python -m rtsubs --register-native-host`. Then reload the extension. |
-| *Open Realtime Subtitles > Models... and download: ...* | Download the listed items in the app's **Models** window. Subtitles start by themselves once they are in. |
-| *Couldn't read this video's audio* | The site refused the app's requests. Use **Start live captions**. |
-| *DRM-protected* or *Live streams can't be read ahead* | Use **Start live captions**. |
-| Nothing happens on a page | Reload the page after installing or reloading the extension. Very small videos (under about 200×110) are ignored. |
-| *The app stopped* | It shut down after being idle. Press play and it starts again. |
-
-The app's logs are in `%LOCALAPPDATA%\RealtimeSubtitles\logs` (`logs\` in the
-repo when run from source). `service.log` is the background service and
-`native_host.log` is the helper. Include them when you
-[open an issue](https://github.com/Preygle/realtime-subtitles/issues).
-
----
-
 ## 🔍 Troubleshooting
 
 <details>
@@ -582,6 +623,8 @@ translate poorly.
 
 | | This project | [OBS LocalVocal](https://github.com/royshil/obs-localvocal) | Windows Live Captions | Cloud caption services |
 |---|---|---|---|---|
+| Subtitles prepared ahead of playback on video sites | ✅ browser extension | ❌ | ❌ | ❌ |
+| Professional subtitle layout (Netflix rules), synced to the player | ✅ | ❌ | ❌ | varies |
 | Captions any app, as an overlay | ✅ | ❌ inside OBS scenes | ✅ | varies |
 | Translate 30 languages → English | ✅ | ✅ | ⚠️ Copilot+ PCs only | ✅ |
 | Fully offline | ✅ | ✅ | ✅ | ❌ |
