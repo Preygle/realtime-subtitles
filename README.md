@@ -21,6 +21,10 @@ both running on your own GPU.
 
 <sub>The browser extension: Spanish subtitles for an English video, prepared ahead of playback.</sub>
 
+[![Total downloads](https://img.shields.io/github/downloads/Preygle/realtime-subtitles/total?style=for-the-badge&label=total%20downloads&color=2ea44f)](https://github.com/Preygle/realtime-subtitles/releases)
+[![Latest release downloads](https://img.shields.io/github/downloads/Preygle/realtime-subtitles/latest/total?style=for-the-badge&label=latest%20release&color=0969da)](https://github.com/Preygle/realtime-subtitles/releases/latest)
+[![Latest version](https://img.shields.io/github/v/release/Preygle/realtime-subtitles?style=for-the-badge&label=version&color=6f42c1)](https://github.com/Preygle/realtime-subtitles/releases/latest)
+
 **[⬇️ Download the latest release](https://github.com/Preygle/realtime-subtitles/releases/latest)** · [Quick start](#-quick-start) · [Browser extension guide](#-browser-extension)
 
 </div>
