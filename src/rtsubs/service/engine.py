@@ -327,7 +327,9 @@ class Engine:
         try:
             source = resolve(session.page_url, media_urls, headers, session.duration)
         except SourceError as exc:
-            session.state, session.message = "unsupported", str(exc)
+            session.state = "unsupported"
+            session.message = (f"Couldn't read this video's audio ({exc}). "
+                               "Live captions still work: use the toolbar button.")
             self._status(session)
             return
         except Exception as exc:  # noqa: BLE001 - reported to the user

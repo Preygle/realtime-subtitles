@@ -24,6 +24,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import subprocess
 import sys
 import threading
@@ -236,7 +237,11 @@ def direct_source(urls: list[str], headers: dict[str, str], duration: float,
     """The first of the player's stream addresses that serves media."""
     for url in urls:
         kind = _probe(url, headers)
+        if kind == "media":
+            # Pages also load sound effects, previews and video-only tracks.
+            kind = _check_media(url, headers, duration)
         if kind.startswith("bad:"):
+            log.info("skipping %s: %s", url[:120], kind[4:])
             problems.append(kind[4:])
             continue
         log.info("reading the player's stream (%s): %s", kind, url[:160])
@@ -262,6 +267,33 @@ def _probe(url: str, headers: dict[str, str]) -> str:
     if "html" in kind or text.startswith((b"<!doctype", b"<html")):
         # Typically a bot check or an error page instead of the video.
         return "bad:the stream returned a web page instead of video"
+    return "media"
+
+
+def _check_media(url: str, headers: dict[str, str], duration: float) -> str:
+    """"media" if the file has sound and is as long as the video, else "bad:..."."""
+    exe = find_ffmpeg()
+    if not exe:
+        return "media"  # decode_range reports the missing ffmpeg
+    cmd = [exe, "-hide_banner", "-nostdin"]
+    if headers:
+        cmd += ["-headers", "".join(f"{k}: {v}\r\n" for k, v in headers.items())]
+    try:
+        info = subprocess.run(cmd + ["-i", url], capture_output=True, timeout=30,
+                              creationflags=_NO_WINDOW).stderr.decode("utf-8", "replace")
+    except subprocess.TimeoutExpired:
+        return "media"  # slow to answer, not wrong: let decoding decide
+    streams = [line for line in info.splitlines() if line.strip().startswith("Stream #")]
+    if not streams:
+        return "bad:the stream could not be opened"
+    if not any(": Audio:" in line for line in streams):
+        return "bad:the stream has no sound (a video-only track)"
+    match = re.search(r"Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)", info)
+    if match and duration:
+        h, m, sec = match.groups()
+        found = int(h) * 3600 + int(m) * 60 + float(sec)
+        if abs(found - duration) > max(_DURATION_SLACK, duration * 0.02):
+            return f"bad:a different clip ({found:.0f} s long, the video is {duration:.0f} s)"
     return "media"
 
 
@@ -314,9 +346,11 @@ def _from_site(page_url: str, duration: float) -> MediaSource | None:
         download.close()
         return None
     extractor = info.get("extractor_key") or "site"
+    title = info.get("title") or ""
     if extractor.lower() in _PAGE_EXTRACTORS or not info.get("id"):
         # These name videos after the page ("index-1"): not unique across sites.
         key = f"{_strip(page_url)}|{round(found or duration)}"
+        title = re.sub(r" \(\d+\)$", "", title)  # "Page title (1)": the 1st video on it
     else:
         key = f"{extractor}:{info['id']}"  # same video from any URL or embed
     return MediaSource(
@@ -324,7 +358,7 @@ def _from_site(page_url: str, duration: float) -> MediaSource | None:
         url=str(download.path),
         duration=found or duration,
         cache_key=key,
-        title=info.get("title") or "",
+        title=title,
         download=download,
     )
 

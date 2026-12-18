@@ -359,6 +359,8 @@ def test_engine_reports_an_unreadable_stream_instead_of_retrying(media_server, t
         return real(*a, **kw)
 
     monkeypatch.setattr("rtsubs.service.engine.decode_range", counting)
+    # Get past the up-front check, so decoding is what fails.
+    monkeypatch.setattr(sources, "_check_media", lambda url, headers, duration: "media")
     messages = []
     engine = Engine(cfg, lambda sid, m: messages.append(m))
     engine.start()
@@ -376,3 +378,20 @@ def test_engine_reports_an_unreadable_stream_instead_of_retrying(media_server, t
     errors = [m for m in messages if m["type"] == "status" and m["state"] == "error"]
     assert errors and "Live captions" in errors[-1]["message"]
     assert len(calls) == 3  # DECODE_ATTEMPTS, then it stops
+
+
+def test_sound_effects_and_video_only_tracks_are_skipped(media_server, tmp_path):
+    """Pages load UI sounds and separate video tracks; only the real audio will do."""
+    import subprocess
+
+    from rtsubs.offline import find_ffmpeg
+    from rtsubs.service.sources import resolve
+
+    url, duration = media_server
+    (tmp_path / "click.wav").write_bytes(dsp.encode_wav(speech_like(0.5), SAMPLE_RATE))
+    subprocess.run([find_ffmpeg(), "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
+                    f"color=c=black:s=64x64:r=5:d={duration:.2f}", "-c:v", "mpeg4",
+                    str(tmp_path / "video_only.mp4")], check=True)
+    base = url.rsplit("/", 1)[0]
+    src = resolve("test://page", [f"{base}/click.wav", f"{base}/video_only.mp4", url], {}, duration)
+    assert src.url == url
