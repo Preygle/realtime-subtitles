@@ -360,7 +360,7 @@ def test_engine_reports_an_unreadable_stream_instead_of_retrying(media_server, t
 
     monkeypatch.setattr("rtsubs.service.engine.decode_range", counting)
     # Get past the up-front check, so decoding is what fails.
-    monkeypatch.setattr(sources, "_check_media", lambda url, headers, duration: "media")
+    monkeypatch.setattr(sources, "_media_problem", lambda *a, **kw: "")
     messages = []
     engine = Engine(cfg, lambda sid, m: messages.append(m))
     engine.start()
@@ -385,13 +385,44 @@ def test_sound_effects_and_video_only_tracks_are_skipped(media_server, tmp_path)
     import subprocess
 
     from rtsubs.offline import find_ffmpeg
-    from rtsubs.service.sources import resolve
+    from rtsubs.service.sources import direct_source, resolve
 
     url, duration = media_server
     (tmp_path / "click.wav").write_bytes(dsp.encode_wav(speech_like(0.5), SAMPLE_RATE))
     subprocess.run([find_ffmpeg(), "-nostdin", "-loglevel", "error", "-f", "lavfi", "-i",
                     f"color=c=black:s=64x64:r=5:d={duration:.2f}", "-c:v", "mpeg4",
                     str(tmp_path / "video_only.mp4")], check=True)
+    subprocess.run([find_ffmpeg(), "-nostdin", "-loglevel", "error", "-i", str(tmp_path / "video_only.mp4"),
+                    "-c", "copy", "-f", "hls", "-hls_playlist_type", "vod",
+                    str(tmp_path / "video_only.m3u8")], check=True)
     base = url.rsplit("/", 1)[0]
-    src = resolve("test://page", [f"{base}/click.wav", f"{base}/video_only.mp4", url], {}, duration)
+    others = [f"{base}/{name}" for name in ("click.wav", "video_only.mp4", "video_only.m3u8")]
+    problems: list[str] = []
+    assert direct_source(others, {}, duration, "k", problems) is None
+    assert len(problems) == 3
+    src = resolve("test://page", [*others, url], {}, duration)
     assert src.url == url
+
+
+def test_a_web_page_offered_as_the_video_is_not_used(monkeypatch):
+    """yt-dlp's page scan can return an embed page (ext "html"): use the player's stream."""
+    from rtsubs.service import sources
+
+    class FakeDownload:
+        path, error, closed = "x.audio", "", False
+        info = {"extractor_key": "Generic", "id": "player", "ext": "html", "duration": None}
+
+        def __init__(self, page_url):
+            pass
+
+        def wait_info(self):
+            return self.info
+
+        def close(self):
+            FakeDownload.closed = True
+
+    monkeypatch.setattr(sources, "SiteDownload", FakeDownload)
+    assert sources._from_site("https://example.com/en/video/1", 60.0) is None
+    assert FakeDownload.closed
+    FakeDownload.info = {**FakeDownload.info, "ext": "mp4", "duration": 60.0}
+    assert sources._from_site("https://example.com/en/video/1", 60.0) is not None

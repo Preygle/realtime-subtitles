@@ -80,6 +80,7 @@ class SiteDownload:
         cmd = [
             exe, "-f", _AUDIO_FORMAT, "--no-playlist", "--playlist-items", "1",
             "--no-part", "--force-overwrites", "--newline", "--no-warnings",
+            "--fixup", "never",  # ffmpeg reads the raw download fine; the repair needs a known extension
             "-O", "video:%()j", "--no-simulate", "--progress",
             "--progress-template",
             "download:PROGRESS %(progress.downloaded_bytes)s %(progress.total_bytes)s "
@@ -90,15 +91,15 @@ class SiteDownload:
         if runtime:
             kind = "node" if Path(runtime).stem.lower() == "node" else "deno"
             cmd += ["--js-runtimes", f"{kind}:{runtime}"]
-        cmd += ["--", page_url]
         self._cmd = cmd
+        self._page_url = page_url
         self._closed = False
         self._proc = self._launch()
         threading.Thread(target=self._read, name="rtsubs-ytdlp", daemon=True).start()
 
     def _launch(self) -> subprocess.Popen:
         return subprocess.Popen(
-            self._cmd,
+            [*self._cmd, "--", self._page_url],
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             stdin=subprocess.DEVNULL,
@@ -121,6 +122,9 @@ class SiteDownload:
                 self.error = error or f"yt-dlp exited with code {code}"
                 break
             log.info("yt-dlp download failed (%s); retrying", error)
+            if "403" in error and "--http-chunk-size" not in self._cmd:
+                # Some servers (Bilibili) only serve pieces, the way players ask.
+                self._cmd += ["--http-chunk-size", "1M"]
             self.downloaded = 0
             self._proc = self._launch()
         self._info_ready.set()
@@ -237,12 +241,12 @@ def direct_source(urls: list[str], headers: dict[str, str], duration: float,
     """The first of the player's stream addresses that serves media."""
     for url in urls:
         kind = _probe(url, headers)
-        if kind == "media":
+        problem = kind[4:] if kind.startswith("bad:") else (
             # Pages also load sound effects, previews and video-only tracks.
-            kind = _check_media(url, headers, duration)
-        if kind.startswith("bad:"):
-            log.info("skipping %s: %s", url[:120], kind[4:])
-            problems.append(kind[4:])
+            _media_problem(url, headers, duration, hls=kind == "hls"))
+        if problem:
+            log.info("skipping %s: %s", url[:120], problem)
+            problems.append(problem)
             continue
         log.info("reading the player's stream (%s): %s", kind, url[:160])
         return MediaSource(tier="direct", url=url, headers=dict(headers), duration=duration,
@@ -270,31 +274,33 @@ def _probe(url: str, headers: dict[str, str]) -> str:
     return "media"
 
 
-def _check_media(url: str, headers: dict[str, str], duration: float) -> str:
-    """"media" if the file has sound and is as long as the video, else "bad:..."."""
+def _media_problem(url: str, headers: dict[str, str], duration: float, hls: bool = False) -> str:
+    """Why this can't be the video's sound, or "" if it has sound of the right length."""
     exe = find_ffmpeg()
     if not exe:
-        return "media"  # decode_range reports the missing ffmpeg
+        return ""  # decode_range reports the missing ffmpeg
     cmd = [exe, "-hide_banner", "-nostdin"]
+    if hls:
+        cmd += _lenient_hls_options(exe)
     if headers:
         cmd += ["-headers", "".join(f"{k}: {v}\r\n" for k, v in headers.items())]
     try:
         info = subprocess.run(cmd + ["-i", url], capture_output=True, timeout=30,
                               creationflags=_NO_WINDOW).stderr.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
-        return "media"  # slow to answer, not wrong: let decoding decide
+        return ""  # slow to answer, not wrong: let decoding decide
     streams = [line for line in info.splitlines() if line.strip().startswith("Stream #")]
     if not streams:
-        return "bad:the stream could not be opened"
+        return "the stream could not be opened"
     if not any(": Audio:" in line for line in streams):
-        return "bad:the stream has no sound (a video-only track)"
+        return "the stream has no sound (a video-only track)"
     match = re.search(r"Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)", info)
     if match and duration:
         h, m, sec = match.groups()
         found = int(h) * 3600 + int(m) * 60 + float(sec)
         if abs(found - duration) > max(_DURATION_SLACK, duration * 0.02):
-            return f"bad:a different clip ({found:.0f} s long, the video is {duration:.0f} s)"
-    return "media"
+            return f"a different clip ({found:.0f} s long, the video is {duration:.0f} s)"
+    return ""
 
 
 @lru_cache(maxsize=4)
@@ -327,6 +333,8 @@ def _strip(url: str) -> str:
 def _from_site(page_url: str, duration: float) -> MediaSource | None:
     if urlsplit(page_url).scheme not in ("http", "https"):
         return None
+    # yt-dlp doesn't know the translated pages Bilibili redirects to.
+    page_url = re.sub(r"^(https?://www\.bilibili\.com)/en/", r"\1/", page_url)
     download = SiteDownload(page_url)
     info = download.wait_info()
     if info is None:
@@ -341,8 +349,9 @@ def _from_site(page_url: str, duration: float) -> MediaSource | None:
 
     found = float(info.get("duration") or 0)
     generic = (info.get("extractor_key") or "").lower() == "generic"
-    if generic and duration and found and abs(found - duration) > _DURATION_SLACK:
-        # The generic extractor picked a different video on the page.
+    wrong_clip = duration and found and abs(found - duration) > _DURATION_SLACK
+    if generic and (wrong_clip or info.get("ext") in ("html", "unknown_video")):
+        # It picked a different video on the page, or the page itself.
         download.close()
         return None
     extractor = info.get("extractor_key") or "site"

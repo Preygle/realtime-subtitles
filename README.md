@@ -35,7 +35,7 @@ both running on your own GPU.
 
 | | 🌐 **Browser extension** | 🖥️ **Desktop live captions** |
 |---|---|---|
-| **For** | Videos on websites: YouTube, Vimeo, Twitch VODs, most streaming and embed players | Anything with sound: games, calls, streams, apps, local files |
+| **For** | Videos on websites: YouTube, Bilibili, Niconico, Twitch VODs, news sites and [many more](#which-sites-work) | Anything with sound: games, calls, streams, apps, local files |
 | **How** | Reads the video's audio **ahead of where you are watching** | Listens to your PC's audio as it plays |
 | **Subtitles** | Whole sentences, ready before they are spoken, never change; Netflix layout, in sync with pause, seek and speed | Appear 0.3–1 s after each sentence, in a click-through overlay on top of everything |
 | **Also** | Live captions for DRM-protected video (Netflix, Prime Video...) and live streams; save `.srt` / `.vtt` | Save transcripts; subtitle video and audio files |
@@ -225,18 +225,46 @@ The **toolbar button** shows:
 
 ### Which sites work
 
-| Kind of site | Examples | What you get |
-|---|---|---|
-| Sites [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (~1,800) | YouTube, Vimeo, Dailymotion, Twitch VODs, Bilibili, Niconico, Reddit, X, Facebook, TED | Prepared ahead, whole video |
-| Pages with a plain `<video>` | Self-hosted video, blogs, course pages | Prepared ahead, whole video |
-| Players streaming HLS (`.m3u8`) or DASH (`.mpd`) | Most embed and streaming players, including ones that disguise their segments as images or stylesheets | Prepared ahead, whole video |
-| DRM-protected video | Netflix, Prime Video, Disney+, Max, Hulu, Crunchyroll | Live captions |
-| Live streams | Twitch or YouTube live, sports | Live captions |
-| Anything the app can't read | Videos behind a login, strict bot protection, players that hide their stream | Live captions |
+**Tested and working.** Each site below was opened in Chrome with the real
+extension (December 2026). It is listed only if the subtitle on screen was the
+one for that moment of the video, and the audio the app read was as long as
+the video.
 
-The app reads streams itself, without your browser's cookies. Videos that
-need you to be signed in, such as members-only or paid courses, usually need
-live captions.
+| | Sites |
+|---|---|
+| **Video platforms** | YouTube, Bilibili, Niconico, AcFun, Twitch (past broadcasts), Odysee, PeerTube, Internet Archive, Wikimedia Commons, Loom |
+| **Social** | X (Twitter), Facebook, Bluesky, Substack |
+| **News** | BBC, The Guardian, Al Jazeera, DW, Euronews, PBS NewsHour, CBS News, NBC News, CNBC, NDTV, Democracy Now! |
+| **TV and culture** | NHK World, ARTE, ARD Mediathek, NASA+, UN Web TV, IGN |
+| **Talks and learning** | TED, Khan Academy, MIT OpenCourseWare, Microsoft Learn, Apple Developer, media.ccc.de |
+
+One or two public videos were tried per site, signed out, so a particular
+video can still fail. Sites also change their players; if one stops working,
+please [open an issue](https://github.com/Preygle/realtime-subtitles/issues).
+
+> [!NOTE]
+> Bilibili, Niconico, Bluesky, Substack, BBC and the Internet Archive need
+> fixes made after version 1.1.0. Until the next release, use them by
+> [running from source](#run-from-source).
+
+**Other sites** often work too, because the app reads most ordinary players:
+
+| Kind of site | What you get |
+|---|---|
+| Other sites [yt-dlp supports](https://github.com/yt-dlp/yt-dlp/blob/master/supportedsites.md) (~1,800) | Usually prepared ahead |
+| Pages with a plain `<video>`, or a player streaming HLS (`.m3u8`) or DASH (`.mpd`) | Usually prepared ahead |
+| DRM-protected video (Netflix, Prime Video, Disney+ and similar) | Live captions only |
+| Live streams | Live captions only |
+| Players that hide their stream (Naver TV), and videos that need you to be signed in | Live captions only |
+
+Not tested, because the site asked for a sign-in or a human check first:
+Vimeo, Dailymotion, Reddit, Rumble, C-SPAN and IMDb.
+
+The app reads streams itself, without your browser's cookies. That is why
+members-only videos and paid courses usually need live captions.
+
+> [!TIP]
+> If you see two sets of subtitles, turn off the site's own captions.
 
 ### Live captions (DRM-protected video and live streams)
 

@@ -79,15 +79,56 @@
   }
 
   // ---------------------------------------------------------- the video
+  // Many sites build their player as a web component (<shreddit-player>,
+  // <play-av>), whose <video> sits in a shadow tree the page search can't see.
+  function shadowOf(el) {
+    return el.localName.includes("-") ? chrome.dom.openOrClosedShadowRoot(el) : null;
+  }
+
+  function findVideos(root = document, found = []) {
+    for (const el of root.querySelectorAll("*")) {
+      if (el.localName === "video") found.push(el);
+      else {
+        const inner = shadowOf(el);
+        if (inner) findVideos(inner, found);
+      }
+    }
+    return found;
+  }
+
+  // Where the overlay has to live to be seen: the page, or the innermost
+  // fullscreen element (the document only reports the component around it).
+  function overlayParent() {
+    let el = document.fullscreenElement;
+    if (!el) return document.documentElement;
+    for (let root = shadowOf(el); root; root = shadowOf(el)) {
+      if (!root.fullscreenElement) return root;
+      el = root.fullscreenElement;
+    }
+    return el;
+  }
+
+  function visibleArea(r) {
+    const w = Math.min(r.right, innerWidth) - Math.max(r.left, 0);
+    const h = Math.min(r.bottom, innerHeight) - Math.max(r.top, 0);
+    return Math.max(0, w) * Math.max(0, h);
+  }
+
+  // The video being watched: one playing with sound (even scrolled away),
+  // else the one filling most of the screen. Pages also hold previews, and
+  // GIFs further down that can be larger than the main video.
   function pickVideo() {
     let best = null;
-    let bestArea = 0;
-    for (const v of document.querySelectorAll("video")) {
+    let bestRank = [];
+    for (const v of findVideos()) {
       const r = v.getBoundingClientRect();
-      const area = r.width * r.height;
-      if (area >= MIN_AREA && area > bestArea) {
+      if (r.width * r.height < MIN_AREA) continue;
+      const audible = !v.paused && !v.muted && v.volume > 0;
+      const rank = [audible, visibleArea(r), r.width * r.height];
+      const i = rank.findIndex((x, n) => x !== bestRank[n]);
+      if (!best || (i >= 0 && rank[i] > bestRank[i])) {
         best = v;
-        bestArea = area;
+        bestRank = rank;
       }
     }
     return best;
@@ -209,7 +250,7 @@
     const ad = status.duration > 0 && Number.isFinite(video.duration) &&
                Math.abs(status.duration - video.duration) > 3;
 
-    const parent = document.fullscreenElement || document.documentElement;
+    const parent = overlayParent();
     if (host.parentNode !== parent) parent.appendChild(host);
     const r = video.getBoundingClientRect();
     if (r.width < 50 || r.height < 30) { host.style.display = "none"; return; }

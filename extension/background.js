@@ -40,21 +40,37 @@ function siteOf(url) {
 const STREAM = /\.(m3u8|mpd)(\?|$)/i;
 const MEDIA_FILE = /\.(mp4|m4a|m4v|webm|mov|mp3|aac|ogg|opus)(\?|$)/i;
 
-chrome.webRequest.onBeforeRequest.addListener(
-  (details) => {
-    if (details.tabId < 0 || !/^https?:/.test(details.url)) return;
-    const isManifest = STREAM.test(details.url);
-    const isMedia = details.type === "media" || MEDIA_FILE.test(details.url);
-    if (!isManifest && !isMedia) return;
-    const list = mediaByTab.get(details.tabId) || [];
-    if (list.some((e) => e.url === details.url)) return;
-    // Playlists first: they cover the whole video, a media file may be one segment.
-    list.push({ url: details.url, manifest: isManifest, at: Date.now(), frameId: details.frameId });
-    list.sort((a, b) => (b.manifest - a.manifest) || (b.at - a.at));
-    mediaByTab.set(details.tabId, list.slice(0, 12));
-  },
-  { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] }
-);
+const WATCHED = { urls: ["<all_urls>"], types: ["media", "xmlhttprequest", "other"] };
+const WHOLE_FILE = 1_000_000; // bytes: smaller ranged files are init segments or sounds
+
+function rememberMedia(details, manifest) {
+  const list = mediaByTab.get(details.tabId) || [];
+  if (list.some((e) => e.url === details.url)) return;
+  // Playlists first: they cover the whole video, a media file may be one segment.
+  list.push({ url: details.url, manifest, at: Date.now(), frameId: details.frameId });
+  list.sort((a, b) => (b.manifest - a.manifest) || (b.at - a.at));
+  mediaByTab.set(details.tabId, list.slice(0, 12));
+}
+
+chrome.webRequest.onBeforeRequest.addListener((details) => {
+  if (details.tabId < 0 || !/^https?:/.test(details.url)) return;
+  const manifest = STREAM.test(details.url);
+  if (manifest || details.type === "media" || MEDIA_FILE.test(details.url)) rememberMedia(details, manifest);
+}, WATCHED);
+
+// Many players use addresses that don't look like media: go by what the server
+// says it sent. A file fetched in ranges is the whole track, not one segment.
+chrome.webRequest.onHeadersReceived.addListener((details) => {
+  if (details.tabId < 0 || details.statusCode >= 300) return;
+  const header = (name) => details.responseHeaders?.find((h) => h.name.toLowerCase() === name)?.value || "";
+  const type = header("content-type").toLowerCase();
+  if (/mpegurl|dash\+xml/.test(type)) {
+    rememberMedia(details, true);
+  } else if (/^(audio|video)\/(mp4|webm|mpeg|ogg)/.test(type)) {
+    const total = Number(header("content-range").split("/")[1]);
+    if (total >= WHOLE_FILE) rememberMedia(details, false);
+  }
+}, WATCHED, ["responseHeaders"]);
 
 chrome.tabs.onRemoved.addListener((tabId) => mediaByTab.delete(tabId));
 
