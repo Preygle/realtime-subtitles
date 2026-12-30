@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Realtime Subtitles",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Subtitles for videos on any website, translated and prepared ahead of playback by the Realtime Subtitles app on your PC.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA3vJNbUq7IJTcebSB6RRtrFPM1tRxGcnirM9fyTN7QR/uPywAASAEt/aDOhf5CLeGD/5zsX9UrWRQr6qb+ULnTsJ6dkF1a3ScA9oAX1gG2UAzGIVSHNM6T+b1qQE3gz1BnpGfoLM9FFEkBCfPFFI5SHYR0KyN+NzRUMDhMNPgEuUbxRwLn7Rgtn1ceFIYOQbl3y4v8Pu40f+4NKrNVNxt+q/zjOuP39mmhN1yanKBJ/HRSwiwfhxOPJ5uib+bwAU/1Wy8440qrjoD+lW0MElCpFGOezpBWX/sOKPOCasQctb5QGVrQKVMbemqjY2/nnuhiSuggs7D1XYz33TCQhQrXwIDAQAB",
   "icons": {

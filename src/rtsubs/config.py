@@ -187,6 +187,14 @@ class ExportConfig:
 
 
 @dataclass
+class PlayersConfig:
+    #: Subtitle files playing in VLC, Media Player and other desktop players.
+    enabled: bool = True
+    #: Stay in the tray when the window is closed, and start with Windows.
+    background: bool = False
+
+
+@dataclass
 class AppConfig:
     audio: AudioConfig = field(default_factory=AudioConfig)
     vad: VadConfig = field(default_factory=VadConfig)
@@ -195,6 +203,7 @@ class AppConfig:
     translate: TranslateConfig = field(default_factory=TranslateConfig)
     overlay: OverlayConfig = field(default_factory=OverlayConfig)
     export: ExportConfig = field(default_factory=ExportConfig)
+    players: PlayersConfig = field(default_factory=PlayersConfig)
     log_level: str = "INFO"
 
     # ------------------------------------------------------------------

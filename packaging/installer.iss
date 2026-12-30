@@ -41,6 +41,10 @@ Source: "..\build\dist\RealtimeSubtitles\*"; DestDir: "{app}"; Flags: ignorevers
 Name: "{autoprograms}\Realtime Subtitles"; Filename: "{app}\RealtimeSubtitles.exe"
 Name: "{autodesktop}\Realtime Subtitles"; Filename: "{app}\RealtimeSubtitles.exe"; Tasks: desktopicon
 
+[Registry]
+; Written by the app when the user turns on "Start with Windows".
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "RealtimeSubtitles"; Flags: uninsdeletevalue dontcreatekey
+
 [Run]
 ; Lets the browser extension start the app (Chrome, Edge; current user).
 Filename: "{app}\RealtimeSubtitles.exe"; Parameters: "--register-native-host"; StatusMsg: "Connecting the browser extension..."; Flags: runhidden waituntilterminated

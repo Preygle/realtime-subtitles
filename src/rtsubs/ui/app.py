@@ -14,14 +14,17 @@ from pathlib import Path
 
 from PySide6.QtCore import QObject, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication
+from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from .. import __version__, components
 from ..config import DEFAULT_CONFIG_PATH, AppConfig
 from ..pipeline import SubtitleEvent, SubtitlePipeline
+from ..players.client import hold_service
 from ..servers import ServerManager
+from .background import SingleInstance, start_with_windows
 from .control_panel import ControlPanel, QtLogBridge
 from .overlay import SubtitleOverlay
+from .player_subtitles import PlayerSubtitles
 
 log = logging.getLogger(__name__)
 
@@ -54,6 +57,15 @@ class SubtitleApp:
         self.servers = ServerManager()
         self._starting = False
         self._models_dialog = None
+        self._told_about_tray = False
+
+        #: Subtitles on videos open in VLC, Media Player... They leave the
+        #: screen to the live captions while those run.
+        self.players = PlayerSubtitles(cfg, busy=lambda: self.pipeline is not None or self._starting)
+        self.players.status.connect(self._on_status)
+        self._instance = SingleInstance()
+        self._instance.show_requested.connect(self._show_panel)
+        self._tray: QSystemTrayIcon | None = None
 
         self._bridge = _Bridge()
         self._bridge.event.connect(self._on_event, Qt.QueuedConnection)
@@ -66,6 +78,8 @@ class SubtitleApp:
         self.panel.overlay_settings_changed.connect(self._apply_overlay_settings)
         self.panel.clear_requested.connect(self.overlay.clear)
         self.panel.subtitle_file_requested.connect(self._open_file_dialog)
+        self.panel.players_settings_changed.connect(self._apply_players_settings)
+        self.panel.hidden_to_tray.connect(self._on_hidden)
         self.panel.bind_stats(self._stats)
         # closeEvent fires while the C++ objects are still alive; `destroyed`
         # fires after deletion, which makes touching the overlay a crash.
@@ -79,12 +93,18 @@ class SubtitleApp:
         logging.getLogger().addHandler(QtLogBridge(self._bridge.status.emit))
 
     # ------------------------------------------------------------------
-    def run(self) -> int:
-        self.panel.show()
+    def run(self, in_tray: bool = False) -> int:
+        if not self._instance.claim(show=not in_tray):
+            return 0  # already running; its window was brought up instead
+        if self.cfg.players.background:
+            self._show_tray()
+        if not (in_tray and self._tray is not None):
+            self.panel.show()
         self.overlay.show()
         self.panel.append_log("info", f"Realtime Subtitles {__version__}. Press Start to begin captioning.")
+        self.players.set_enabled(self.cfg.players.enabled)
         # First run: nothing is downloaded yet, so lead with the Models window.
-        if components.missing(self.cfg):
+        if components.missing(self.cfg) and self.panel.isVisible():
             QTimer.singleShot(400, lambda: self.open_models(
                 "Welcome! The app needs a few downloads before it can caption: the "
                 "llama.cpp runtime and the speech and translation models (about 5 GB). "
@@ -93,9 +113,62 @@ class SubtitleApp:
         try:
             return self.qt_app.exec()
         finally:
+            self.players.stop()
             self.stop()
             self.servers.stop(self.cfg)
             self._save_config()
+            self._instance.release()
+
+    # -- staying in the tray -------------------------------------------------
+    def _show_tray(self) -> None:
+        if self._tray is not None or not QSystemTrayIcon.isSystemTrayAvailable():
+            return
+        self._tray_menu = menu = QMenu()
+        menu.addAction("Open Realtime Subtitles", self._show_panel)
+        self._tray_players = menu.addAction("Subtitles in video players")
+        self._tray_players.setCheckable(True)
+        self._tray_players.setChecked(self.cfg.players.enabled)
+        self._tray_players.toggled.connect(self.panel.players_check.setChecked)
+        menu.addSeparator()
+        menu.addAction("Quit", self._on_panel_closed)
+        self._tray = QSystemTrayIcon(self.qt_app.windowIcon(), self.panel)
+        self._tray.setToolTip("Realtime Subtitles")
+        self._tray.setContextMenu(menu)
+        self._tray.activated.connect(
+            lambda reason: self._show_panel() if reason == QSystemTrayIcon.Trigger else None)
+        self._tray.show()
+
+    def _show_panel(self) -> None:
+        self.panel.showNormal()
+        self.panel.raise_()
+        self.panel.activateWindow()
+
+    def _on_hidden(self) -> None:
+        self._save_config()
+        if self._tray is None:  # nowhere to come back from: really close
+            self._on_panel_closed()
+        elif not self._told_about_tray:
+            self._told_about_tray = True
+            self._tray.showMessage("Realtime Subtitles is still running",
+                                   "Subtitles keep working in your video players. "
+                                   "Use this icon to open or quit the app.")
+
+    def _apply_players_settings(self) -> None:
+        players = self.cfg.players
+        self.players.set_enabled(players.enabled)
+        if players.background:
+            self._show_tray()
+        elif self._tray is not None:
+            self._tray.hide()
+            self._tray = None
+        if self._tray is not None:
+            self._tray_players.setChecked(players.enabled)
+        if self.config_path is not None:  # not in tests
+            try:
+                start_with_windows(players.background)
+            except OSError as exc:
+                self.panel.append_log("warn", f"Could not change the startup setting: {exc}")
+        self._save_config()
 
     def open_models(self, intro: str = "") -> None:
         from .models_dialog import ModelsDialog
@@ -170,6 +243,8 @@ class SubtitleApp:
             return
 
         self.pipeline = pipeline
+        self._released = threading.Event()
+        threading.Thread(target=hold_service, args=(self._released,), daemon=True).start()
         self.panel.set_running(True)
         self._save_config()
 
@@ -177,6 +252,7 @@ class SubtitleApp:
         if self.pipeline is None:
             return
         pipeline, self.pipeline = self.pipeline, None
+        self._released.set()
         try:
             pipeline.stop()
         except Exception:
@@ -229,6 +305,7 @@ class SubtitleApp:
         return probability, self.pipeline.stats.snapshot()
 
     def _on_panel_closed(self) -> None:
+        self.players.stop()
         self.stop()
         # Stopping first also restores any port that had to move, so a
         # temporary port never ends up in the saved settings.
@@ -251,5 +328,5 @@ class SubtitleApp:
             log.warning("could not save config to %s", self.config_path)
 
 
-def run_app(cfg: AppConfig, config_path=DEFAULT_CONFIG_PATH) -> int:
-    return SubtitleApp(cfg, config_path).run()
+def run_app(cfg: AppConfig, config_path=DEFAULT_CONFIG_PATH, in_tray: bool = False) -> int:
+    return SubtitleApp(cfg, config_path).run(in_tray)

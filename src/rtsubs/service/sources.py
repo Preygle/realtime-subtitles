@@ -33,6 +33,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 from pathlib import Path
 from urllib.parse import urlsplit, urlunsplit
+from urllib.request import url2pathname
 
 import numpy as np
 import requests
@@ -183,7 +184,7 @@ class SiteDownload:
 
 @dataclass
 class MediaSource:
-    #: "site" (yt-dlp) or "direct" (what the player fetched).
+    #: "site" (yt-dlp), "direct" (what the player fetched) or "file" (on this PC).
     tier: str
     url: str
     headers: dict[str, str] = field(default_factory=dict)
@@ -198,6 +199,8 @@ class MediaSource:
     def describe(self) -> str:
         if self.tier == "site":
             return "site extractor (whole video)"
+        if self.tier == "file":
+            return "file on this PC"
         return "direct stream"
 
     def available_seconds(self) -> float:
@@ -218,6 +221,8 @@ def resolve(
     duration: float,
 ) -> MediaSource:
     """Pick the best readable stream for a page's video."""
+    if urlsplit(page_url).scheme == "file":
+        return _from_file(page_url)
     problems: list[str] = []
     try:
         source = _from_site(page_url, duration)
@@ -234,6 +239,20 @@ def resolve(
     if not candidates:
         problems.append("the player's stream address isn't visible to the extension")
     raise SourceError("; ".join(problems))
+
+
+def _from_file(url: str) -> MediaSource:
+    """A video on this PC, played by a desktop player or opened in the browser."""
+    path = Path(url2pathname(url.split(":", 1)[1].split("#")[0].split("?")[0]))
+    try:
+        stat = path.stat()
+    except OSError:
+        raise SourceError(f"{path.name} can't be opened") from None
+    info = _header(str(path))
+    if ": Audio:" not in info:
+        raise SourceError("the file has no sound" if info else "ffmpeg is not installed (Models window)")
+    return MediaSource(tier="file", url=str(path), duration=_header_duration(info), title=path.stem,
+                       cache_key=f"{path}|{stat.st_size}|{int(stat.st_mtime)}")
 
 
 def direct_source(urls: list[str], headers: dict[str, str], duration: float,
@@ -274,8 +293,8 @@ def _probe(url: str, headers: dict[str, str]) -> str:
     return "media"
 
 
-def _media_problem(url: str, headers: dict[str, str], duration: float, hls: bool = False) -> str:
-    """Why this can't be the video's sound, or "" if it has sound of the right length."""
+def _header(url: str, headers: dict[str, str] | None = None, hls: bool = False) -> str:
+    """What ffmpeg says about a file or stream; "" if it can't say."""
     exe = find_ffmpeg()
     if not exe:
         return ""  # decode_range reports the missing ffmpeg
@@ -285,19 +304,32 @@ def _media_problem(url: str, headers: dict[str, str], duration: float, hls: bool
     if headers:
         cmd += ["-headers", "".join(f"{k}: {v}\r\n" for k, v in headers.items())]
     try:
-        info = subprocess.run(cmd + ["-i", url], capture_output=True, timeout=30,
+        return subprocess.run(cmd + ["-i", url], capture_output=True, timeout=30,
                               creationflags=_NO_WINDOW).stderr.decode("utf-8", "replace")
     except subprocess.TimeoutExpired:
+        return ""
+
+
+def _header_duration(info: str) -> float:
+    found = re.search(r"Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)", info)
+    if not found:
+        return 0.0
+    h, m, sec = found.groups()
+    return int(h) * 3600 + int(m) * 60 + float(sec)
+
+
+def _media_problem(url: str, headers: dict[str, str], duration: float, hls: bool = False) -> str:
+    """Why this can't be the video's sound, or "" if it has sound of the right length."""
+    info = _header(url, headers, hls)
+    if not info:
         return ""  # slow to answer, not wrong: let decoding decide
     streams = [line for line in info.splitlines() if line.strip().startswith("Stream #")]
     if not streams:
         return "the stream could not be opened"
     if not any(": Audio:" in line for line in streams):
         return "the stream has no sound (a video-only track)"
-    match = re.search(r"Duration: (\d+):(\d\d):(\d\d(?:\.\d+)?)", info)
-    if match and duration:
-        h, m, sec = match.groups()
-        found = int(h) * 3600 + int(m) * 60 + float(sec)
+    found = _header_duration(info)
+    if found and duration:
         if abs(found - duration) > max(_DURATION_SLACK, duration * 0.02):
             return f"a different clip ({found:.0f} s long, the video is {duration:.0f} s)"
     return ""

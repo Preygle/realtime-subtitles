@@ -2,7 +2,7 @@
 
 # 🎬 Realtime Subtitles
 
-**Translated, Netflix-style subtitles for videos on almost any website — prepared before you reach them.**<br>
+**Translated, Netflix-style subtitles for videos on almost any website and in VLC or Media Player — prepared before you reach them.**<br>
 **Plus live captions for anything else playing on your PC. Fully local: no cloud, no account.**
 
 A **Chrome / Edge extension** and a **Windows app**. Speech recognition with
@@ -16,6 +16,10 @@ both running on your own GPU.
 ![Chrome and Edge](https://img.shields.io/badge/extension-Chrome%20%7C%20Edge-4285F4?logo=googlechrome&logoColor=white)
 ![GPU](https://img.shields.io/badge/GPU-Vulkan%20(AMD%20%7C%20NVIDIA%20%7C%20Intel)-AC162C)
 ![Offline](https://img.shields.io/badge/cloud-none-2ea44f)
+
+<img src="docs/player_demo.gif" alt="A Japanese animated film playing in VLC with translated English subtitles appearing on the picture" width="820">
+
+<sub>A Japanese video in VLC: open it and English subtitles appear, prepared ahead of playback.</sub>
 
 <img src="docs/extension_demo.png" alt="The browser extension showing two-line Spanish subtitles over a video with English narration, with its toolbar popup open saying the whole video is ready" width="820">
 
@@ -31,15 +35,15 @@ both running on your own GPU.
 
 ---
 
-## Two ways to use it
+## Three ways to use it
 
-| | 🌐 **Browser extension** | 🖥️ **Desktop live captions** |
-|---|---|---|
-| **For** | Videos on websites: YouTube, Bilibili, Niconico, Twitch VODs, news sites and [many more](#which-sites-work) | Anything with sound: games, calls, streams, apps, local files |
-| **How** | Reads the video's audio **ahead of where you are watching** | Listens to your PC's audio as it plays |
-| **Subtitles** | Whole sentences, ready before they are spoken, never change; Netflix layout, in sync with pause, seek and speed | Appear 0.3–1 s after each sentence, in a click-through overlay on top of everything |
-| **Also** | Live captions for DRM-protected video (Netflix, Prime Video...) and live streams; save `.srt` / `.vtt` | Save transcripts; subtitle video and audio files |
-| **Start** | Install the app, add the extension, press play | Open the app, press **Start** |
+| | 🌐 **Browser extension** | 🎬 **Video players** | 🖥️ **Desktop live captions** |
+|---|---|---|---|
+| **For** | Videos on websites: YouTube, Bilibili, Niconico, Twitch VODs, news sites and [many more](#which-sites-work) | Video files open in [VLC, Media Player and others](#-video-players-vlc-media-player) | Anything with sound: games, calls, streams, apps, local files |
+| **How** | Reads the video's audio **ahead of where you are watching** | Reads the file **ahead of where you are watching** | Listens to your PC's audio as it plays |
+| **Subtitles** | Whole sentences, ready before they are spoken, never change; Netflix layout, in sync with pause, seek and speed | The same, drawn on the player's picture | Appear 0.3–1 s after each sentence, in a click-through overlay on top of everything |
+| **Also** | Live captions for DRM-protected video (Netflix, Prime Video...) and live streams; save `.srt` / `.vtt` | Works in fullscreen; no player setup | Save transcripts; subtitle video and audio files |
+| **Start** | Install the app, add the extension, press play | Open the app, then open a video | Open the app, press **Start** |
 
 <details>
 <summary><b>Screenshot: desktop live captions</b></summary>
@@ -47,7 +51,7 @@ both running on your own GPU.
 <img src="docs/demo.png" alt="English subtitles overlaid on a video whose audio is Japanese" width="820">
 </details>
 
-Both use the same models, downloaded once by the app.
+All three use the same models, downloaded once by the app.
 
 ---
 
@@ -244,8 +248,8 @@ please [open an issue](https://github.com/Preygle/realtime-subtitles/issues).
 
 > [!NOTE]
 > Bilibili, Niconico, Bluesky, Substack, BBC and the Internet Archive need
-> fixes made after version 1.1.0. Until the next release, use them by
-> [running from source](#run-from-source).
+> version 1.2.0 or newer. If you have an older one, update it from the
+> [latest release](https://github.com/Preygle/realtime-subtitles/releases/latest).
 
 **Other sites** often work too, because the app reads most ordinary players:
 
@@ -310,6 +314,43 @@ The app's logs are in `%LOCALAPPDATA%\RealtimeSubtitles\logs` (`logs\` in the
 repo when run from source). `service.log` is the background service and
 `native_host.log` is the helper. Include them when you
 [open an issue](https://github.com/Preygle/realtime-subtitles/issues).
+
+---
+
+## 🎬 Video players (VLC, Media Player...)
+
+Open a video file and translated subtitles appear on it, as they do in the
+browser. There is nothing to set up in the player and no **Start** to press.
+
+1. In the app's **Models** window, download **ffmpeg** if you haven't.
+2. Leave the app open, or tick **Start with Windows and stay in the tray** so
+   it is always ready. Models are only loaded while a video is open.
+3. Open a video in your player. The first subtitles take about half a minute
+   while the models load, and a few seconds after that.
+
+The subtitle language is the app's **Subtitle language**. A video you have
+opened before is remembered and starts at once.
+
+| Player | Status |
+|---|---|
+| **VLC 3** | Tested, windowed and fullscreen |
+| **Media Player** (Windows 11), **Films & TV** | Tested |
+| Windows Media Player (legacy), MPC-HC, MPC-BE, mpv, PotPlayer, KMPlayer, GOM | Recognised and expected to work, not tested yet |
+
+**How it stays in sync.** Media Player and Films & TV tell Windows where they
+are in the file. VLC doesn't, so the app listens to your speakers and finds
+that moment in the file's own soundtrack, much as song-recognition apps do.
+That is accurate to about a tenth of a second and needs only 1–3 seconds of sound.
+
+**Good to know**
+- After you skip around in VLC, subtitles return within about three seconds.
+- Players followed by sound (VLC) must be audible and at normal speed. If
+  VLC or Windows itself is muted, or VLC is sped up, the app can't tell where
+  it is. Turning the volume down is fine.
+- Other sound playing at the same time is usually fine.
+- If you see two sets of subtitles, turn off the player's own.
+- While desktop live captions are running, they take over and these pause.
+- Turn it off with **Show subtitles on videos I open** in the app.
 
 ---
 
@@ -673,6 +714,7 @@ translate poorly.
 - [ ] Linux support (PipeWire loopback)
 - [x] Packaged installer
 - [x] Browser extension with subtitles prepared ahead of playback
+- [x] The same for files in VLC, Media Player and other desktop players
 - [ ] Chrome Web Store / Edge Add-ons listing
 - [ ] Read players that hide their stream (MSE `blob:` URLs on sites yt-dlp doesn't know)
 
@@ -688,8 +730,9 @@ python -m pytest tests/ -q
 The test suite runs without models or a GPU (backends are exercised through a
 mock and a stub whisper.cpp server). The code is split into `audio/` (capture,
 VAD, segmentation), `asr/`, `translate/`, `ui/`, and `pipeline.py`, which wires
-them together; `service/` and `cues.py` are the browser extension's side, and
-`extension/` is the extension itself. New ASR or translation engines only need to implement one small
+them together; `service/` and `cues.py` prepare subtitles ahead of playback,
+`extension/` is the browser extension, and `players/` finds and follows desktop
+video players. New ASR or translation engines only need to implement one small
 interface (`asr/base.py`, `translate/base.py`).
 
 ## 📄 License and credits

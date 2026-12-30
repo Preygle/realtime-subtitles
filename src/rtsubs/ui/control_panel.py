@@ -74,6 +74,8 @@ class ControlPanel(QWidget):
     subtitle_file_requested = Signal()
     models_requested = Signal()
     closed = Signal()
+    players_settings_changed = Signal()
+    hidden_to_tray = Signal()
 
     def __init__(self, cfg: AppConfig) -> None:
         super().__init__()
@@ -93,6 +95,7 @@ class ControlPanel(QWidget):
         layout.addWidget(self._build_model_group())
         layout.addWidget(self._build_overlay_group())
         layout.addWidget(self._build_export_group())
+        layout.addWidget(self._build_players_group())
         layout.addWidget(self._build_controls())
         layout.addWidget(self._build_log(), stretch=1)
 
@@ -344,6 +347,32 @@ class ControlPanel(QWidget):
         folder.mkdir(parents=True, exist_ok=True)
         os.startfile(folder)  # Windows: opens it in Explorer
 
+    def _build_players_group(self) -> QGroupBox:
+        box = QGroupBox("Videos in VLC, Media Player and other players")
+        grid = QGridLayout(box)
+        self.players_check = QCheckBox("Show subtitles on videos I open")
+        self.players_check.setToolTip(
+            "Open a video file in a desktop player and translated subtitles\n"
+            "appear on it, prepared ahead of playback. No need to press Start."
+        )
+        grid.addWidget(self.players_check, 0, 0)
+        self.background_check = QCheckBox("Start with Windows and stay in the tray")
+        self.background_check.setToolTip(
+            "Subtitles then work without opening this window first.\n"
+            "Models are only loaded while a video is open."
+        )
+        grid.addWidget(self.background_check, 0, 1)
+        for check in (self.players_check, self.background_check):
+            check.toggled.connect(self._push_players_settings)
+        return box
+
+    def _push_players_settings(self) -> None:
+        if self._loading:
+            return
+        self.cfg.players.enabled = self.players_check.isChecked()
+        self.cfg.players.background = self.background_check.isChecked()
+        self.players_settings_changed.emit()
+
     def _build_controls(self) -> QWidget:
         widget = QWidget()
         row = QHBoxLayout(widget)
@@ -406,6 +435,8 @@ class ControlPanel(QWidget):
         self.anchor_spin.setValue(cfg.overlay.vertical_anchor)
         self.lock_check.setChecked(cfg.overlay.locked)
         self.source_text_check.setChecked(cfg.overlay.show_source_text)
+        self.players_check.setChecked(cfg.players.enabled)
+        self.background_check.setChecked(cfg.players.background)
         self.export_check.setChecked(cfg.export.enabled)
         for fmt, check in self.export_format_checks.items():
             check.setChecked(fmt in cfg.export.formats)
@@ -594,6 +625,11 @@ class ControlPanel(QWidget):
 
 
     def closeEvent(self, event) -> None:  # noqa: N802 (Qt naming)
+        if self.cfg.players.background:
+            event.ignore()
+            self.hide()
+            self.hidden_to_tray.emit()
+            return
         self.closed.emit()
         super().closeEvent(event)
 

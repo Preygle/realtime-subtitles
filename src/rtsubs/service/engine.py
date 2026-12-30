@@ -106,6 +106,11 @@ class Session:
     failed_urls: set[str] = field(default_factory=set)
     failures: int = 0
 
+    @property
+    def live_hint(self) -> str:
+        where = "press Start in the app" if self.page_url.startswith("file:") else "use the toolbar button"
+        return f"Live captions still work: {where}."
+
     # -- coverage ---------------------------------------------------------
     def covered_until(self, t: float) -> float:
         """End of the covered stretch containing ``t`` (``t`` if none)."""
@@ -328,8 +333,7 @@ class Engine:
             source = resolve(session.page_url, media_urls, headers, session.duration)
         except SourceError as exc:
             session.state = "unsupported"
-            session.message = (f"Couldn't read this video's audio ({exc}). "
-                               "Live captions still work: use the toolbar button.")
+            session.message = f"Couldn't read this video's audio ({exc}). {session.live_hint}"
             self._status(session)
             return
         except Exception as exc:  # noqa: BLE001 - reported to the user
@@ -369,6 +373,8 @@ class Engine:
         from .. import components
 
         gaps = components.missing(self.cfg, browser=True)
+        if all(s.page_url.startswith("file:") for s in list(self.sessions.values())):
+            gaps = [c for c in gaps if c.id not in ("yt-dlp", "deno")]  # only for websites
         if gaps:
             self._models_error = (
                 "Open Realtime Subtitles > Models... and download: "
@@ -393,6 +399,15 @@ class Engine:
             self._models_error = f"Models not ready: {exc}"
             return False
 
+    def _reload_if_gone(self) -> None:
+        """The model servers may belong to the desktop app, which was closed."""
+        for backend in (self._asr, self._translator):
+            if backend is not None and not backend.health()[0]:
+                log.warning("a model server is gone; loading the models again")
+                with self._models_lock:
+                    self._asr = None
+                return
+
     def _broadcast(self, state: str, message: str) -> None:
         for session in list(self.sessions.values()):
             if session.source is not None:
@@ -406,6 +421,7 @@ class Engine:
             except Exception:  # noqa: BLE001 - keep serving other videos
                 log.exception("pre-generation step failed")
                 did_work = False
+                self._reload_if_gone()
             if not did_work:
                 with self._cv:
                     self._cv.wait(1.0)
@@ -531,8 +547,7 @@ class Engine:
             self._status(session)  # the popup shows which source is used
         else:
             session.state = "error"
-            session.message = (f"Couldn't read this video's audio ({error}). "
-                               "Live captions still work: use the toolbar button.")
+            session.message = f"Couldn't read this video's audio ({error}). {session.live_hint}"
             session.source = None
             self._status(session)
         old.close()
@@ -566,6 +581,8 @@ class Engine:
                 ))
                 done[sent.key] = result.text or sent.text
             except Exception as exc:  # noqa: BLE001 - keep the transcript instead
+                if not self._translator.health()[0]:
+                    raise  # not this sentence's fault: try again once it's back
                 log.warning("translation failed, showing the transcript: %s", exc)
                 done[sent.key] = sent.text
 

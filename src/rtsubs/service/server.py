@@ -52,7 +52,10 @@ log = logging.getLogger(__name__)
 
 #: The extension's ID, fixed by the public key in extension/manifest.json.
 EXTENSION_ID = "memdjaofohaafiicdpamdokncjnmpjmi"
-ALLOWED_ORIGINS = frozenset({f"chrome-extension://{EXTENSION_ID}"})
+#: The desktop app, subtitling files in other players. No website can claim this
+#: origin, and like the extension it needs the token.
+DESKTOP_ORIGIN = "app://realtime-subtitles"
+ALLOWED_ORIGINS = frozenset({f"chrome-extension://{EXTENSION_ID}", DESKTOP_ORIGIN})
 STATE_FILE = DATA_ROOT / "service.json"
 IDLE_EXIT_SECONDS = 600
 _MAX_TEXT = 8192

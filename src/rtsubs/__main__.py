@@ -61,6 +61,8 @@ def build_parser() -> argparse.ArgumentParser:
                         help="let Chrome/Edge start the app for the extension, then exit")
     parser.add_argument("--unregister-native-host", action="store_true",
                         help="undo --register-native-host, then exit")
+    parser.add_argument("--tray", action="store_true",
+                        help="start in the tray, without opening the window")
     parser.add_argument("--loop-wav", action="store_true", help="loop the WAV file")
 
     parser.add_argument("--source", choices=("loopback", "input"))
@@ -377,7 +379,7 @@ def main(argv: list[str] | None = None) -> int:
     except ImportError as exc:
         print(f"GUI unavailable ({exc}). Install PySide6, or use --console.", file=sys.stderr)
         return 1
-    return run_app(cfg, args.config)
+    return run_app(cfg, args.config, in_tray=args.tray)
 
 
 if __name__ == "__main__":

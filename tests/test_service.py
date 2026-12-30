@@ -426,3 +426,46 @@ def test_a_web_page_offered_as_the_video_is_not_used(monkeypatch):
     assert FakeDownload.closed
     FakeDownload.info = {**FakeDownload.info, "ext": "mp4", "duration": 60.0}
     assert sources._from_site("https://example.com/en/video/1", 60.0) is not None
+
+
+def test_models_are_loaded_again_when_their_server_goes_away(media_server, tmp_path, monkeypatch):
+    """The desktop app may own the model servers, and be closed at any time."""
+    from rtsubs import components
+    from rtsubs.asr.mock import MockAsr
+
+    url, duration = media_server
+    monkeypatch.setattr(components, "missing", lambda cfg, browser=False: [])
+    monkeypatch.setattr(cache, "CACHE_DIR", tmp_path / "cache")
+    cfg = AppConfig()
+    cfg.asr.backend, cfg.translate.backend, cfg.vad.engine = "mock", "passthrough", "energy"
+    made = []
+
+    class Dying(MockAsr):
+        def __init__(self, cfg):
+            super().__init__(cfg)
+            self.dead = False
+            self.first = not made
+            made.append(self)
+
+        def transcribe(self, *a, **kw):
+            if self.first:
+                self.dead = True
+                raise ConnectionError("server gone")
+            return super().transcribe(*a, **kw)
+
+        def health(self):
+            return (not self.dead, "")
+
+    monkeypatch.setattr("rtsubs.service.engine.create_asr", Dying)
+    messages = []
+    engine = Engine(cfg, lambda sid, m: messages.append(m))
+    engine.start()
+    try:
+        engine.open("t", "test://page", [url], {}, duration, 0.0, "English", spoken="English")
+        deadline = time.time() + 30
+        while time.time() < deadline and not any(m["type"] == "cues" and m["cues"] for m in messages):
+            time.sleep(0.1)
+    finally:
+        engine.stop()
+    assert len(made) == 2
+    assert any(m["type"] == "cues" and m["cues"] for m in messages)
